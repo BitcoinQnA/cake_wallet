@@ -13,6 +13,7 @@ import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/restore/restore_mode.dart';
 import 'package:cake_wallet/view_model/seed_settings_view_model.dart';
 import 'package:cake_wallet/view_model/wallet_restore_view_model.dart';
+import 'package:cake_wallet/zano/zano.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
@@ -318,6 +319,13 @@ class WalletRestorePage extends BasePage {
         dInfo = walletRestoreViewModel.getCommonRestoreDerivation();
       }
 
+      if (walletRestoreViewModel.type == WalletType.zano && dInfo == null) {
+        final seed = _credentials()['seed'] as String;
+        dInfo = zano!.isBip39Seed(seed.trim())
+            ? DerivationInfo(derivationType: DerivationType.bip39)
+            : DerivationInfo(derivationType: DerivationType.unknown, derivationPath: 'legacy');
+      }
+
       this.derivationInfo = dInfo;
 
       await walletRestoreViewModel.create(options: _credentials());
@@ -601,7 +609,14 @@ class _WalletRestorePageBodyState extends State<_WalletRestorePageBody>
     final seedWords = seedPhrase.split(' ');
 
     if (seedWords.length == 14 && walletRestoreViewModel.type == WalletType.wownero) return true;
-    if (seedWords.length == 26 && walletRestoreViewModel.type == WalletType.zano) return true;
+    if (walletRestoreViewModel.type == WalletType.zano) {
+      if (seedWords.length == 26) return true;
+      if ([12, 24].contains(seedWords.length) &&
+          zano!.isBip39Seed(seedPhrase.trim())) {
+        return true;
+      }
+      return false;
+    }
 
     if (seedWords.length == 12 && walletRestoreViewModel.type == WalletType.monero) {
       return walletRestoreFromSeedFormKey.currentState?.blockchainHeightKey.currentState
@@ -617,7 +632,7 @@ class _WalletRestorePageBodyState extends State<_WalletRestorePageBody>
 
     // bip39:
     final validBip39SeedLengths = [12, 18, 24];
-    final nonBip39WalletTypes = [WalletType.wownero, WalletType.haven, WalletType.decred];
+    final nonBip39WalletTypes = [WalletType.wownero, WalletType.haven, WalletType.decred, WalletType.zano];
     // if it's a bip39 wallet and the length is not valid return false
     if (!nonBip39WalletTypes.contains(walletRestoreViewModel.type) &&
         !(validBip39SeedLengths.contains(seedWords.length))) {

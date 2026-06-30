@@ -50,6 +50,14 @@ packages:
       url: "https://github.com/cake-tech/bech32.git"
     source: git
     version: "0.2.2"
+  bip39:
+    dependency: "direct main"
+    description:
+      name: bip39
+      sha256: de1ee27ebe7d96b84bb3a04a4132a0a3007dcdd5ad27dd14aa87a29d97c45edc
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.6"
   blockchain_utils:
     dependency: transitive
     description:
@@ -298,6 +306,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.3.2"
+  hex:
+    dependency: transitive
+    description:
+      name: hex
+      sha256: "4e7cd54e4b59ba026432a6be2dd9d96e4c5205725194997193bf871703b82c4a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.0"
   hive:
     dependency: "direct dev"
     description:
@@ -454,8 +470,8 @@ packages:
     dependency: "direct main"
     description:
       path: "impls/monero.dart"
-      ref: "3bfb3856a838f2bf6b729501837bb0295dedf25d"
-      resolved-ref: "3bfb3856a838f2bf6b729501837bb0295dedf25d"
+      ref: "4f23e050f7dec0bbbbe27c36c8e511bb3f52868a"
+      resolved-ref: "4f23e050f7dec0bbbbe27c36c8e511bb3f52868a"
       url: "https://github.com/mrcyjanek/monero_c.git"
     source: git
     version: "0.0.0"

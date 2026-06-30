@@ -132,6 +132,9 @@ abstract class WalletGroupsDisplayViewModelBase with Store {
         bool isNotMoneroBip39Wallet = wallet.type == WalletType.monero &&
             di.derivationType != DerivationType.bip39;
 
+        bool isNotZanoBip39Wallet = wallet.type == WalletType.zano &&
+            di.derivationType != DerivationType.bip39;
+
         // Exclude if any of these conditions are true
         shouldExcludeGroup = shouldExcludeGroup ||
           isNonBIP39Wallet ||
@@ -139,7 +142,8 @@ abstract class WalletGroupsDisplayViewModelBase with Store {
           isElectrumDerivationType ||
           isSameTypeAsSelectedWallet ||
           isNonSeedWallet ||
-          isNotMoneroBip39Wallet;
+          isNotMoneroBip39Wallet ||
+          isNotZanoBip39Wallet;
       }
 
       if (shouldExcludeGroup) continue;

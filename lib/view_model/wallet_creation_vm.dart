@@ -175,6 +175,8 @@ abstract class WalletCreationVMBase with Store {
           );
         }
         return bitcoin!.getElectrumDerivations()[DerivationType.electrum]!.first;
+      case WalletType.zano:
+        return DerivationInfo(derivationType: DerivationType.bip39);
       default:
         return DerivationInfo(derivationType: DerivationType.unknown);
     }
@@ -209,6 +211,8 @@ abstract class WalletCreationVMBase with Store {
           description: "Standard BIP84 native segwit (litecoin)",
           scriptType: "p2wpkh",
         );
+      case WalletType.zano:
+        return DerivationInfo(derivationType: DerivationType.bip39);
       default:
         return null;
     }

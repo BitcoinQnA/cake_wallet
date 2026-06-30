@@ -7,7 +7,6 @@ import 'package:cake_wallet/nano/nano.dart';
 import 'package:cake_wallet/solana/solana.dart';
 import 'package:cake_wallet/tron/tron.dart';
 import 'package:cake_wallet/wownero/wownero.dart';
-import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/decred/decred.dart';
 import 'package:cake_wallet/utils/language_list.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
@@ -51,7 +50,7 @@ class SeedValidator extends Validator<MnemonicItem> {
       case WalletType.wownero:
           return wownero!.getWowneroWordList(language);
       case WalletType.zano:
-        return zano!.getWordList(language);
+        return getBitcoinWordList(language);
       case WalletType.decred:
         return decred!.getDecredWordList();
       case WalletType.zcash:

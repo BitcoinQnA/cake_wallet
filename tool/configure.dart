@@ -1171,6 +1171,7 @@ import 'package:cw_core/zano_asset.dart';
 import 'package:hive/hive.dart';
 """;
   const zanoCWHeaders = """
+import 'package:cw_zano/bip39_seed.dart' as zano_bip39;
 import 'package:cw_zano/mnemonics/english.dart';
 import 'package:cw_zano/model/zano_transaction_credentials.dart';
 import 'package:cw_zano/model/zano_transaction_info.dart';
@@ -1189,7 +1190,7 @@ abstract class Zano {
   List<String> getWordList(String language);
 
   WalletCredentials createZanoRestoreWalletFromSeedCredentials({required String name, required String password, required String passphrase, required int height, required String mnemonic});
-  WalletCredentials createZanoNewWalletCredentials({required String name, required String? password, required String? passphrase});
+  WalletCredentials createZanoNewWalletCredentials({required String name, required String? password, required String? passphrase, String? mnemonic});
   Map<String, String> getKeys(Object wallet);
   Object createZanoTransactionCredentials({required List<Output> outputs, required TransactionPriority priority, required CryptoCurrency currency});
   double formatterIntAmountToDouble({required int amount, required CryptoCurrency currency, required bool forFee});
@@ -1204,6 +1205,7 @@ abstract class Zano {
   Future<CryptoCurrency?> getZanoAsset(WalletBase wallet, String contractAddress);
   String getAddress(WalletBase wallet);
   bool validateAddress(String address);
+  bool isBip39Seed(String mnemonic);
   Map<String, List<int>> debugCallLength();
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress);
 }

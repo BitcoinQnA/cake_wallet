@@ -86,12 +86,13 @@ class WalletCreationService {
       case WalletType.nano:
       case WalletType.zcash:
         return true;
+      case WalletType.zano:
+        return true;
       case WalletType.monero:
       case WalletType.wownero:
       case WalletType.none:
       case WalletType.haven:
       case WalletType.banano:
-      case WalletType.zano:
       case WalletType.decred:
         return false;
     }

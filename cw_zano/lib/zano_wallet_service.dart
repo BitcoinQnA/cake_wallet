@@ -14,7 +14,14 @@ import 'package:hive/hive.dart';
 import 'package:monero/zano.dart' as zano;
 
 class ZanoNewWalletCredentials extends WalletCredentials {
-  ZanoNewWalletCredentials({required String name, String? password, required String? passphrase}) : super(name: name, password: password, passphrase: passphrase);
+  ZanoNewWalletCredentials({
+    required String name,
+    String? password,
+    required String? passphrase,
+    this.mnemonic,
+  }) : super(name: name, password: password, passphrase: passphrase);
+
+  final String? mnemonic;
 }
 
 class ZanoRestoreWalletFromSeedCredentials extends WalletCredentials {

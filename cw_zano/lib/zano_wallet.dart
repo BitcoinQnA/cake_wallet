@@ -33,6 +33,7 @@ import 'package:cw_zano/zano_wallet_api.dart';
 import 'package:cw_zano/zano_wallet_exceptions.dart';
 import 'package:cw_zano/zano_wallet_service.dart';
 import 'package:cw_zano/api/model/balance.dart';
+import 'package:cw_zano/bip39_seed.dart';
 
 import 'package:mobx/mobx.dart';
 
@@ -132,14 +133,27 @@ abstract class ZanoWalletBase
     final wallet = ZanoWallet(credentials.walletInfo!, await credentials.walletInfo!.getDerivationInfo(), credentials.password!);
     await wallet.initWallet();
     final path = await pathForWallet(name: credentials.name, type: credentials.walletInfo!.type);
-    final createWalletResult = await wallet.createWallet(path, credentials.password!);
+    final strength = credentials.seedPhraseLength == 24 ? 256 : 128;
+    final providedMnemonic =
+        credentials is ZanoNewWalletCredentials ? credentials.mnemonic : null;
+    final mnemonic = providedMnemonic ?? generateBip39Mnemonic(strength: strength);
+    final passphrase = credentials.passphrase ?? '';
+    final secretDerivation = getSecretDerivationFromBip39(mnemonic, passphrase: passphrase);
+    final creationTimestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final createWalletResult = await wallet.restoreWalletFromDerivations(
+      path,
+      credentials.password!,
+      secretDerivation,
+      creationTimestamp: creationTimestamp,
+    );
     await wallet.initWallet();
-    await wallet.parseCreateWalletResult(createWalletResult);
+    await wallet.setBip39Secrets(mnemonic: mnemonic, creationTimestamp: creationTimestamp);
     if (credentials.passphrase != null) {
       await wallet.setPassphrase(credentials.passphrase!);
-      wallet.seed = await createWalletResult.seed(wallet);
-      wallet.passphrase = await wallet.getPassphrase();
     }
+    await wallet.parseCreateWalletResult(createWalletResult);
+    wallet.seed = mnemonic;
+    wallet.passphrase = await wallet.getPassphrase();
     await wallet.init(createWalletResult.wi.address);
     return wallet;
   }
@@ -149,15 +163,33 @@ abstract class ZanoWalletBase
     final wallet = ZanoWallet(credentials.walletInfo!, await credentials.walletInfo!.getDerivationInfo(), credentials.password!);
     await wallet.initWallet();
     final path = await pathForWallet(name: credentials.name, type: credentials.walletInfo!.type);
-    final createWalletResult = await wallet.restoreWalletFromSeed(
-        path, credentials.password!, credentials.mnemonic, credentials.passphrase);
+    final passphrase = credentials.passphrase ?? '';
+    final CreateWalletResult createWalletResult;
+    if (isBip39Seed(credentials.mnemonic)) {
+      final secretDerivation =
+          getSecretDerivationFromBip39(credentials.mnemonic, passphrase: passphrase);
+      final creationTimestamp = (credentials.height ?? 0) > 0 ? credentials.height! : 0;
+      createWalletResult = await wallet.restoreWalletFromDerivations(
+        path,
+        credentials.password!,
+        secretDerivation,
+        creationTimestamp: creationTimestamp,
+      );
+      await wallet.setBip39Secrets(
+        mnemonic: credentials.mnemonic,
+        creationTimestamp: creationTimestamp,
+      );
+    } else {
+      createWalletResult = await wallet.restoreWalletFromSeed(
+          path, credentials.password!, credentials.mnemonic, credentials.passphrase);
+    }
     await wallet.initWallet();
-    await wallet.parseCreateWalletResult(createWalletResult);
     if (credentials.passphrase != null) {
       await wallet.setPassphrase(credentials.passphrase!);
-      wallet.seed = await createWalletResult.seed(wallet);
-      wallet.passphrase = await wallet.getPassphrase();
     }
+    await wallet.parseCreateWalletResult(createWalletResult);
+    wallet.seed = isBip39Seed(credentials.mnemonic) ? credentials.mnemonic : await createWalletResult.seed(wallet);
+    wallet.passphrase = await wallet.getPassphrase();
     await wallet.init(createWalletResult.wi.address);
     return wallet;
   }
@@ -210,6 +242,19 @@ abstract class ZanoWalletBase
       transactionHistory.addMany(transactions);
       await transactionHistory.save();
     }
+    await _ensureBip39DerivationInfo();
+  }
+
+  Future<void> _ensureBip39DerivationInfo() async {
+    if (await getBip39Mnemonic() == null) {
+      return;
+    }
+    final di = await walletInfo.getDerivationInfo();
+    if (di.derivationType == DerivationType.bip39) {
+      return;
+    }
+    di.derivationType = DerivationType.bip39;
+    await di.save();
   }
 
   @override
@@ -305,12 +350,13 @@ abstract class ZanoWalletBase
   Future<Map<String, ZanoTransactionInfo>> fetchTransactions() async {
     try {
       final transfers = <Transfer>[];
+      var offset = 0;
       late GetRecentTxsAndInfoResult result;
       do {
-        result = await getRecentTxsAndInfo(offset: 0, count: _txChunkSize);
-        // _lastTxIndex += result.transfers.length;
+        result = await getRecentTxsAndInfo(offset: offset, count: _txChunkSize);
         transfers.addAll(result.transfers);
-      } while (result.lastItemIndex + 1 < result.totalTransfers);
+        offset = result.lastItemIndex + 1;
+      } while (offset < result.totalTransfers);
       return Transfer.makeMap(transfers, zanoAssets, currentDaemonHeight);
     } catch (e) {
       printV((e.toString()));
