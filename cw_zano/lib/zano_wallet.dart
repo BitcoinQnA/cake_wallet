@@ -130,12 +130,12 @@ abstract class ZanoWalletBase
   }
 
   static Future<ZanoWallet> create({required WalletCredentials credentials}) async {
-    final wallet = ZanoWallet(credentials.walletInfo!, await credentials.walletInfo!.getDerivationInfo(), credentials.password!);
+    final wallet = ZanoWallet(credentials.walletInfo!,
+        await credentials.walletInfo!.getDerivationInfo(), credentials.password!);
     await wallet.initWallet();
     final path = await pathForWallet(name: credentials.name, type: credentials.walletInfo!.type);
     final strength = credentials.seedPhraseLength == 24 ? 256 : 128;
-    final providedMnemonic =
-        credentials is ZanoNewWalletCredentials ? credentials.mnemonic : null;
+    final providedMnemonic = credentials is ZanoNewWalletCredentials ? credentials.mnemonic : null;
     final mnemonic = providedMnemonic ?? generateBip39Mnemonic(strength: strength);
     final passphrase = credentials.passphrase ?? '';
     final secretDerivation = getSecretDerivationFromBip39(mnemonic, passphrase: passphrase);
@@ -160,7 +160,8 @@ abstract class ZanoWalletBase
 
   static Future<ZanoWallet> restore(
       {required ZanoRestoreWalletFromSeedCredentials credentials}) async {
-    final wallet = ZanoWallet(credentials.walletInfo!, await credentials.walletInfo!.getDerivationInfo(), credentials.password!);
+    final wallet = ZanoWallet(credentials.walletInfo!,
+        await credentials.walletInfo!.getDerivationInfo(), credentials.password!);
     await wallet.initWallet();
     final path = await pathForWallet(name: credentials.name, type: credentials.walletInfo!.type);
     final passphrase = credentials.passphrase ?? '';
@@ -188,7 +189,9 @@ abstract class ZanoWalletBase
       await wallet.setPassphrase(credentials.passphrase!);
     }
     await wallet.parseCreateWalletResult(createWalletResult);
-    wallet.seed = isBip39Seed(credentials.mnemonic) ? credentials.mnemonic : await createWalletResult.seed(wallet);
+    wallet.seed = isBip39Seed(credentials.mnemonic)
+        ? credentials.mnemonic
+        : await createWalletResult.seed(wallet);
     wallet.passphrase = await wallet.getPassphrase();
     await wallet.init(createWalletResult.wi.address);
     return wallet;
@@ -277,9 +280,12 @@ abstract class ZanoWalletBase
     final isZano = credentials.currency == CryptoCurrency.zano;
     final outputs = credentials.outputs;
     final hasMultiDestination = outputs.length > 1;
-    final unlockedBalanceZano = balance[CryptoCurrency.zano]?.unlocked ?? Money.zero(CryptoCurrency.zano);
-    final unlockedBalanceCurrency = balance[credentials.currency]?.unlocked ?? Money.zero(credentials.currency);
-    final fee = Money(BigInt.from(calculateEstimatedFee(credentials.priority)), CryptoCurrency.zano);
+    final unlockedBalanceZano =
+        balance[CryptoCurrency.zano]?.unlocked ?? Money.zero(CryptoCurrency.zano);
+    final unlockedBalanceCurrency =
+        balance[credentials.currency]?.unlocked ?? Money.zero(credentials.currency);
+    final fee =
+        Money(BigInt.from(calculateEstimatedFee(credentials.priority)), CryptoCurrency.zano);
 
     var totalAmount = Money.zero(credentials.currency);
     void checkForEnoughBalances() {
@@ -444,8 +450,8 @@ abstract class ZanoWalletBase
       syncStatus = AttemptingSyncStatus();
       _lastKnownBlockHeight = 0;
       _initialSyncHeight = 0;
-      _updateSyncInfoTimer ??=
-          Timer.periodic(Duration(milliseconds: _pollIntervalMilliseconds), (_) => _updateSyncInfo());
+      _updateSyncInfoTimer ??= Timer.periodic(
+          Duration(milliseconds: _pollIntervalMilliseconds), (_) => _updateSyncInfo());
     } catch (e) {
       syncStatus = FailedSyncStatus();
       printV((e.toString()));

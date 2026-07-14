@@ -299,8 +299,7 @@ class WalletRestorePage extends BasePage {
         "m/49'/0'/0'",
       };
 
-      final shouldSkipChooseDerivationScreen =
-          derivationPathsWithHistory.isNotEmpty &&
+      final shouldSkipChooseDerivationScreen = derivationPathsWithHistory.isNotEmpty &&
           derivationPathsWithHistory.every(scanDerivationPaths.contains);
 
       if (derivationsWithHistory > 1 && !shouldSkipChooseDerivationScreen) {
@@ -545,7 +544,7 @@ class _WalletRestorePageBodyState extends State<_WalletRestorePageBody>
       },
       onViewKeyEntered: (bool entered) {
         if (widget.walletRestoreViewModel.onlyViewKeyRestore ||
-        walletRestoreViewModel.type == WalletType.litecoin) {
+            walletRestoreViewModel.type == WalletType.litecoin) {
           walletRestoreViewModel.isButtonEnabled = entered;
         }
       },
@@ -611,8 +610,7 @@ class _WalletRestorePageBodyState extends State<_WalletRestorePageBody>
     if (seedWords.length == 14 && walletRestoreViewModel.type == WalletType.wownero) return true;
     if (walletRestoreViewModel.type == WalletType.zano) {
       if (seedWords.length == 26) return true;
-      if ([12, 24].contains(seedWords.length) &&
-          zano!.isBip39Seed(seedPhrase.trim())) {
+      if ([12, 24].contains(seedWords.length) && zano!.isBip39Seed(seedPhrase.trim())) {
         return true;
       }
       return false;
@@ -632,7 +630,12 @@ class _WalletRestorePageBodyState extends State<_WalletRestorePageBody>
 
     // bip39:
     final validBip39SeedLengths = [12, 18, 24];
-    final nonBip39WalletTypes = [WalletType.wownero, WalletType.haven, WalletType.decred, WalletType.zano];
+    final nonBip39WalletTypes = [
+      WalletType.wownero,
+      WalletType.haven,
+      WalletType.decred,
+      WalletType.zano
+    ];
     // if it's a bip39 wallet and the length is not valid return false
     if (!nonBip39WalletTypes.contains(walletRestoreViewModel.type) &&
         !(validBip39SeedLengths.contains(seedWords.length))) {
