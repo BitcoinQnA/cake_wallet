@@ -108,7 +108,7 @@ abstract class AdvancedPrivacySettingsViewModelBase with Store {
         WalletType.dogecoin,
         WalletType.zcash,
         WalletType.decred,
-    ].contains(type);
+      ].contains(type);
 
   @computed
   bool get addCustomNode => _addCustomNode;
