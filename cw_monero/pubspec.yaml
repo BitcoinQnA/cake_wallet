@@ -29,6 +29,8 @@ dependencies:
       ref: 3bfb3856a838f2bf6b729501837bb0295dedf25d
       path: impls/monero.dart
   mutex: ^3.1.0
+  passport_quantumlink:
+    path: ../scripts/passport_quantumlink
   ledger_flutter_plus: ^1.4.1
   trezor_flutter:
     git:

@@ -240,6 +240,7 @@ import 'package:cake_wallet/view_model/exchange/exchange_view_model.dart';
 import 'package:cake_wallet/view_model/hardware_wallet/bitbox_view_model.dart';
 import 'package:cake_wallet/view_model/hardware_wallet/hardware_wallet_view_model.dart';
 import 'package:cake_wallet/view_model/hardware_wallet/ledger_view_model.dart';
+import 'package:cake_wallet/view_model/hardware_wallet/passport_prime_view_model.dart';
 import 'package:cake_wallet/view_model/hardware_wallet/trezor_connect_view_model.dart';
 import 'package:cake_wallet/view_model/integrations/deuro_view_model.dart';
 import 'package:cake_wallet/view_model/link_view_model.dart';
@@ -416,6 +417,8 @@ Future<void> setup({
         return getIt<LedgerViewModel>();
       case HardwareWalletType.trezor:
         return getIt<TrezorConnectViewModel>();
+      case HardwareWalletType.passportPrime:
+        return getIt<PassportPrimeViewModel>();
       case HardwareWalletType.cupcake:
       case HardwareWalletType.coldcard:
       case HardwareWalletType.seedsigner:
@@ -427,6 +430,8 @@ Future<void> setup({
   });
 
   getIt.registerLazySingleton(() => LedgerViewModel(getIt<AppStore>()));
+
+  getIt.registerLazySingleton(PassportPrimeViewModel.new);
 
   getIt.registerLazySingleton(BitboxViewModel.new);
 

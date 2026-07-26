@@ -44,7 +44,8 @@ enum HardwareWalletType {
   coldcard,
   seedsigner,
   keystone,
-  trezor;
+  trezor,
+  passportPrime;
 }
 
 enum WalletInfoAddressType {
@@ -553,7 +554,8 @@ class WalletInfo {
   bool get isHardwareWallet => [
         HardwareWalletType.bitbox,
         HardwareWalletType.ledger,
-        HardwareWalletType.trezor
+        HardwareWalletType.trezor,
+        HardwareWalletType.passportPrime,
       ].contains(hardwareWalletType);
 
   DateTime get date => DateTime.fromMillisecondsSinceEpoch(timestamp);

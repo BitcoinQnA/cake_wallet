@@ -71,6 +71,8 @@ abstract class WalletKeysViewModelBase with Store {
         return 'BitBox';
       case HardwareWalletType.trezor:
         return 'Trezor';
+      case HardwareWalletType.passportPrime:
+        return 'Passport Prime';
       case HardwareWalletType.cupcake:
         return 'Cupcake';
       case HardwareWalletType.coldcard:

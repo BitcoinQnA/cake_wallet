@@ -838,6 +838,9 @@ class _NewSendPageState extends State<NewSendPage> {
       if (monero!.needExportOutputs(widget.sendViewModel.wallet, amount)) {
         if (widget.sendViewModel.wallet.hardwareWalletType == HardwareWalletType.trezor) {
           await monero!.syncTrezor(widget.sendViewModel.wallet);
+        } else if (widget.sendViewModel.wallet.hardwareWalletType ==
+            HardwareWalletType.passportPrime) {
+          await monero!.syncPassportPrime(widget.sendViewModel.wallet);
         } else {
           if (mounted) {
             await Navigator.of(context).pushNamed(

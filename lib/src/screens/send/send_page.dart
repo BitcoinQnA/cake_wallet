@@ -38,6 +38,7 @@ import 'package:cake_wallet/view_model/wallet_switcher_view_model.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/utils/print_verbose.dart';
+import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -458,12 +459,20 @@ class SendPage extends BasePage {
                                         }
                                         if (monero!
                                             .needExportOutputs(sendViewModel.wallet, amount)) {
-                                          await Navigator.of(context).pushNamed(
-                                              Routes.urqrAnimatedPage,
-                                              arguments:
-                                                  monero!.exportOutputsUR(sendViewModel.wallet));
-                                          await Future.delayed(Duration(
-                                              seconds: 1)); // wait for monero to refresh the state
+                                          if (sendViewModel.wallet.hardwareWalletType ==
+                                              HardwareWalletType.trezor) {
+                                            await monero!.syncTrezor(sendViewModel.wallet);
+                                          } else if (sendViewModel.wallet.hardwareWalletType ==
+                                              HardwareWalletType.passportPrime) {
+                                            await monero!.syncPassportPrime(sendViewModel.wallet);
+                                          } else {
+                                            await Navigator.of(context).pushNamed(
+                                                Routes.urqrAnimatedPage,
+                                                arguments:
+                                                    monero!.exportOutputsUR(sendViewModel.wallet));
+                                            await Future.delayed(Duration(
+                                                seconds: 1)); // wait for monero to refresh the state
+                                          }
                                         }
                                         if (monero!
                                             .needExportOutputs(sendViewModel.wallet, amount)) {

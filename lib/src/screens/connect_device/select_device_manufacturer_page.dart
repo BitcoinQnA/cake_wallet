@@ -62,6 +62,15 @@ class SelectDeviceManufacturerPage extends BasePage {
             hardwareWalletType: HardwareWalletType.bitbox,
             // tag: S.current.new_tag,
           ),
+          _DeviceManufacturer(
+            image: SvgPicture.asset(
+              'assets/images/hardware_wallet/foundation_man.svg',
+              height: 25,
+              colorFilter: _colorFilter,
+            ),
+            hardwareWalletType: HardwareWalletType.passportPrime,
+            tag: S.current.new_tag,
+          ),
         ],
         _DeviceManufacturer(
           image: SvgPicture.asset(
@@ -117,14 +126,15 @@ class SelectDeviceManufacturerPage extends BasePage {
           hardwareWalletType: HardwareWalletType.seedsigner,
           tag: S.current.coming_soon_tag,
         ),
-        _DeviceManufacturer(
-          image: SvgPicture.asset(
-            'assets/images/hardware_wallet/foundation_man.svg',
-            height: 25,
-            colorFilter: _colorFilter,
+        if (!Platform.isAndroid)
+          _DeviceManufacturer(
+            image: SvgPicture.asset(
+              'assets/images/hardware_wallet/foundation_man.svg',
+              height: 25,
+              colorFilter: _colorFilter,
+            ),
+            tag: S.current.coming_soon_tag,
           ),
-          tag: S.current.coming_soon_tag,
-        ),
         _DeviceManufacturer(
           image: SvgPicture.asset(
             'assets/images/hardware_wallet/keystone_man.svg',

@@ -41,7 +41,12 @@ class PendingMoneroTransaction with PendingTransaction {
   String get amountFormatted => amount.toString();
 
   @override
-  bool shouldCommitUR() => isViewOnly && wallet.hardwareWalletType != HardwareWalletType.trezor;
+  bool shouldCommitUR() =>
+      isViewOnly &&
+      ![
+        HardwareWalletType.trezor,
+        HardwareWalletType.passportPrime,
+      ].contains(wallet.hardwareWalletType);
 
   @override
   Future<void> commit() async {
@@ -59,6 +64,19 @@ class PendingMoneroTransaction with PendingTransaction {
         final err = monero.UnsignedTransaction_errorString(ptr);
         printV(err);
         throw err;
+      }
+    } else if (wallet.hardwareWalletType == HardwareWalletType.passportPrime) {
+      final unsignedTxUr = await monero_transaction_history.commitTransactionFromPointerAddress(
+          address: pendingTransactionDescription.pointerAddress, useUR: true);
+      if (unsignedTxUr == null || unsignedTxUr.isEmpty) {
+        throw Exception('Unable to build unsigned Monero transaction UR');
+      }
+
+      final signedTxUr = await wallet.signPassportPrimeTransaction(unsignedTxUr);
+      final success = await wallet.submitTransactionUR(signedTxUr);
+
+      if (!success) {
+        throw Exception('Unable to broadcast signed Monero transaction');
       }
     } else {
       try {

@@ -36,12 +36,19 @@ enum DeviceConnectionType {
           WalletType.polygon,
         ].contains(walletType);
         break;
+      case HardwareWalletType.passportPrime:
+        isSupported = walletType == WalletType.monero && !isIOS;
+        break;
       case HardwareWalletType.cupcake:
       case HardwareWalletType.coldcard:
       case HardwareWalletType.seedsigner:
       case HardwareWalletType.keystone:
         // This should not be thrown since it should never reach this code for these HardwareWalletTypes
         throw UnimplementedError();
+    }
+
+    if (hardwareType == HardwareWalletType.passportPrime) {
+      return isSupported ? [DeviceConnectionType.ble] : [];
     }
 
     return isSupported

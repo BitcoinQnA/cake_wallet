@@ -20,6 +20,7 @@ import 'package:cw_monero/api/wallet_manager.dart';
 import 'package:cw_monero/bip39_seed.dart';
 import 'package:cw_monero/ledger.dart';
 import 'package:cw_monero/monero_wallet.dart';
+import 'package:cw_monero/passport_prime.dart';
 import 'package:cw_monero/trezor.dart';
 import 'package:hive/hive.dart';
 import 'package:monero/monero.dart' as monero;
@@ -332,6 +333,19 @@ class MoneroWalletService extends WalletService<
         if (credentials.passphrase != null) {
           monero_wallet_manager.storePassphrase(path: path, passphrase: credentials.passphrase!);
         }
+      } else if (credentials.hardwareWalletService case MoneroPassportPrimeService service) {
+        final passport = PassportPrime(service);
+        final watchCredentials = await passport.getWatchCredentials();
+
+        monero_wallet_manager.restoreWalletFromKeys(
+          path: path,
+          password: credentials.password!,
+          language: "English",
+          restoreHeight: credentials.height!,
+          address: watchCredentials.address,
+          viewKey: watchCredentials.watchKey,
+          spendKey: "",
+        );
       }
 
       final wallet = MoneroWallet(

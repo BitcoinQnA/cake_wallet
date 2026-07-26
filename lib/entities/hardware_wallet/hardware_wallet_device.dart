@@ -57,6 +57,24 @@ class TrezorHardwareWalletDevice extends HardwareWalletDevice {
   HardwareWalletConnectionType get connectionType => device.connectionType.toGeneric();
 }
 
+class PassportPrimeHardwareWalletDevice extends HardwareWalletDevice {
+  PassportPrimeHardwareWalletDevice({
+    required this.name,
+    required this.address,
+  });
+
+  @override
+  final String name;
+
+  final String address;
+
+  @override
+  HardwareWalletDeviceType get type => HardwareWalletDeviceType.passportPrime;
+
+  @override
+  HardwareWalletConnectionType get connectionType => HardwareWalletConnectionType.ble;
+}
+
 enum HardwareWalletDeviceType {
   ledgerBlue,
   ledgerNanoS,
@@ -71,7 +89,8 @@ enum HardwareWalletDeviceType {
   trezorModelT,
   trezorSafe3,
   trezorSafe5,
-  trezorSafe7;
+  trezorSafe7,
+  passportPrime;
 }
 
 enum HardwareWalletConnectionType {

@@ -521,6 +521,7 @@ abstract class EVMChainWalletBase
         walletAddresses.address = walletInfo.address;
         break;
       case HardwareWalletType.cupcake:
+      case HardwareWalletType.passportPrime:
       case HardwareWalletType.coldcard:
       case HardwareWalletType.seedsigner:
       case HardwareWalletType.keystone:

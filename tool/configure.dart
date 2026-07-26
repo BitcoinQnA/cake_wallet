@@ -349,6 +349,7 @@ import 'package:cw_monero/api/wallet.dart' as monero_wallet_api;
 import 'package:cw_monero/ledger.dart';
 import 'package:cw_monero/monero_unspent.dart';
 import 'package:cw_monero/api/account_list.dart';
+import 'package:cw_monero/passport_prime.dart';
 import 'package:cw_monero/trezor.dart';
 import 'package:cw_monero/monero_wallet_service.dart';
 import 'package:cw_monero/monero_wallet.dart';
@@ -480,7 +481,9 @@ WalletCredentials createMoneroNewWalletCredentials({required String name, requir
   void setHardwareWalletService(Object wallet, HardwareWalletService service);
   HardwareWalletService getLedgerHardwareWalletService(ledger.LedgerConnection connection);
   HardwareWalletService getTrezorHardwareWalletService(trezor.TrezorClient client);
+  HardwareWalletService getPassportHardwareWalletService();
   Future<void> syncTrezor(Object wallet);
+  Future<void> syncPassportPrime(Object wallet);
   Map<String, List<int>> debugCallLength();
   Map<String, dynamic> getWalletCacheDebug();
 }

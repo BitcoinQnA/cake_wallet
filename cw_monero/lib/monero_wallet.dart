@@ -36,6 +36,7 @@ import 'package:cw_monero/monero_transaction_info.dart';
 import 'package:cw_monero/monero_unspent.dart';
 import 'package:cw_monero/monero_wallet_addresses.dart';
 import 'package:cw_monero/monero_wallet_service.dart';
+import 'package:cw_monero/passport_prime.dart';
 import 'package:cw_monero/pending_monero_transaction.dart';
 import 'package:cw_monero/trezor.dart';
 import 'package:flutter/foundation.dart';
@@ -382,6 +383,7 @@ abstract class MoneroWalletBase
   }
 
   MoneroTrezorService? trezorService;
+  MoneroPassportPrimeService? passportPrimeService;
 
   Future<Trezor> _getTrezor() async {
     if (trezorService == null) throw Exception("Trezor not connected");
@@ -389,6 +391,12 @@ abstract class MoneroWalletBase
     final trezor = Trezor(trezorService!);
     await trezor.newPassphraseSession(passphrase);
     return trezor;
+  }
+
+  Future<PassportPrime> _getPassportPrime() async {
+    if (passportPrimeService == null) throw Exception("Passport Prime not connected");
+
+    return PassportPrime(passportPrimeService!);
   }
 
   Future<void> syncTrezor() async {
@@ -408,9 +416,29 @@ abstract class MoneroWalletBase
     return trezor.signTransaction(json);
   }
 
+  Future<void> syncPassportPrime() async {
+    if (passportPrimeService == null) throw Exception("Passport Prime not connected");
+
+    final outputs = exportOutputsUR();
+    final outputsUr = outputs['Outputs (all)'] ?? outputs.values.last;
+    final passport = await _getPassportPrime();
+    final response = await passport.keyImageSync(outputsUr);
+    final success = importKeyImagesUR(response);
+
+    if (!success) throw Exception(currentWallet!.errorString());
+  }
+
+  Future<String> signPassportPrimeTransaction(String unsignedTxUr) async {
+    final passport = await _getPassportPrime();
+    return passport.signTransaction(unsignedTxUr);
+  }
+
   @override
   Future<PendingTransaction> createTransaction(Object credentials) async {
-    if (hardwareWalletType == HardwareWalletType.trezor) {
+    if ([
+      HardwareWalletType.trezor,
+      HardwareWalletType.passportPrime,
+    ].contains(hardwareWalletType)) {
       for (int i = 0; i < 2; i++) {
         try {
           return await _createTransaction(credentials);

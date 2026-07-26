@@ -13,6 +13,7 @@ import "package:cake_wallet/src/widgets/primary_button.dart";
 import "package:cake_wallet/themes/core/material_base_theme.dart";
 import "package:cake_wallet/utils/responsive_layout_util.dart";
 import "package:cake_wallet/view_model/hardware_wallet/hardware_wallet_view_model.dart";
+import "package:cake_wallet/view_model/hardware_wallet/passport_prime_view_model.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
@@ -103,6 +104,8 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
 
   bool longWait = false;
   Timer? _longWaitTimer;
+  bool _isPairingPassport = false;
+  String? _passportError;
 
   @override
   void initState() {
@@ -110,7 +113,12 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bleStateTimer = Timer.periodic(
         const Duration(seconds: 1),
-        (_) => widget.hardwareWalletVM.updateBleState(),
+        (_) async {
+          await widget.hardwareWalletVM.updateBleState();
+          if (mounted && widget.hardwareWalletVM is PassportPrimeViewModel) {
+            setState(() {});
+          }
+        },
       );
 
       _bleRefreshTimer = Timer.periodic(const Duration(seconds: 1), (_) => _refreshBleDevices());
@@ -143,6 +151,9 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
   }
 
   var _isRefreshingUsb = false;
+
+  void _logBleScanError(Object error) => printV(error);
+
   Future<void> _refreshUsbDevices() async {
     if (_isRefreshingUsb) {
       return;
@@ -154,7 +165,7 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
       if (usbDevices.length != dev.length) {
         setState(() => usbDevices = dev);
       }
-    } catch(e) {
+    } catch (e) {
       printV(e);
     }
     _isRefreshingUsb = false;
@@ -170,9 +181,7 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
                   longWait = false;
                 }
               }),
-            )..onError((e) {
-            printV(e);
-          });
+            )..onError(_logBleScanError);
         _bleRefreshTimer?.cancel();
         _bleRefreshTimer = null;
       }
@@ -227,6 +236,8 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
         return "assets/new-ui/hardware_wallets/device_trezor_safe_5.svg";
       case HardwareWalletDeviceType.trezorSafe7:
         return "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg";
+      case HardwareWalletDeviceType.passportPrime:
+        return "assets/images/hardware_wallet/foundation_man.svg";
 
       default:
         return "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg";
@@ -246,7 +257,151 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
   }
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) {
+    if (widget.hardwareWalletVM case final PassportPrimeViewModel passportVM) {
+      return _buildPassportPrimeBody(context, passportVM);
+    }
+
+    return Center(
+      child: Container(
+        width: ResponsiveLayoutUtilBase.kDesktopMaxWidthConstraint,
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  spacing: 24,
+                  children: [
+                    const CakeImageWidget(imageUrl: "assets/new-ui/hardware_wallet.svg"),
+                    Text(
+                      description,
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      textAlign: TextAlign.center,
+                    ),
+                    Observer(
+                      builder: (_) => Offstage(
+                        offstage: widget.hardwareWalletVM.isBleEnabled ||
+                            !widget.hardwareWalletVM.hasBluetooth,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
+                          child: Text(
+                            S.of(context).ledger_please_enable_bluetooth,
+                            style: Theme.of(context).textTheme.titleMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        itemBuilder: (context, index) {
+                          final item = allDevices[index];
+                          return GestureDetector(
+                            onTap: () => _connectToDevice(item),
+                            behavior: HitTestBehavior.opaque,
+                            child: SizedBox(
+                              height: 48,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      spacing: 12,
+                                      children: [
+                                        Observer(
+                                          builder: (_) {
+                                            if (widget.hardwareWalletVM.isConnecting) {
+                                              return CupertinoActivityIndicator(
+                                                animating: true,
+                                                color:
+                                                    Theme.of(context).colorScheme.onSurfaceVariant,
+                                                radius: 12,
+                                              );
+                                            }
+
+                                            return CakeImageWidget(
+                                              imageUrl: _getDeviceTileLeading(item.type),
+                                              width: 24,
+                                              height: 24,
+                                              colorFilter: ColorFilter.mode(
+                                                Theme.of(context).colorScheme.onSurfaceVariant,
+                                                BlendMode.srcIn,
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                        Text(item.name),
+                                      ],
+                                    ),
+                                    Row(
+                                      spacing: 12,
+                                      children: [
+                                        if (item.connectionType == HardwareWalletConnectionType.ble)
+                                          CakeImageWidget(
+                                            imageUrl: "assets/new-ui/bluetooth.svg",
+                                            width: 24,
+                                            height: 24,
+                                            colorFilter: ColorFilter.mode(
+                                              Theme.of(context).colorScheme.primary,
+                                              BlendMode.srcIn,
+                                            ),
+                                          ),
+                                        CakeImageWidget(
+                                          imageUrl: "assets/new-ui/arrow_forward.svg",
+                                          height: 16,
+                                          colorFilter: ColorFilter.mode(
+                                            Theme.of(context).colorScheme.onSurfaceVariant,
+                                            BlendMode.srcIn,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        separatorBuilder: (context, index) => Container(
+                          height: 1,
+                          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                        ),
+                        itemCount: allDevices.length,
+                      ),
+                    ),
+                    if (widget.allowChangeWallet) ...[
+                      PrimaryButton(
+                        text: S.of(context).wallets,
+                        color: Theme.of(context).colorScheme.primary,
+                        textColor: Theme.of(context).colorScheme.onPrimary,
+                        onPressed: _onChangeWallet,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            NewPrimaryButton(
+              text: S.of(context).how_to_connect,
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              textColor: Theme.of(context).colorScheme.primary,
+              onPressed: () => _onHowToConnect(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPassportPrimeBody(BuildContext context, PassportPrimeViewModel passportVM) => Center(
         child: Container(
           width: ResponsiveLayoutUtilBase.kDesktopMaxWidthConstraint,
           padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
@@ -257,124 +412,127 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
                   child: Column(
                     spacing: 24,
                     children: [
-                      const CakeImageWidget(imageUrl: "assets/new-ui/hardware_wallet.svg"),
+                      const CakeImageWidget(
+                        imageUrl: "assets/images/hardware_wallet/foundation_man.svg",
+                      ),
                       Text(
-                        description,
+                        "Pair or reconnect Passport Prime over QuantumLink.",
                         style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         textAlign: TextAlign.center,
                       ),
-                      Observer(
-                        builder: (_) => Offstage(
-                          offstage: widget.hardwareWalletVM.isBleEnabled ||
-                              !widget.hardwareWalletVM.hasBluetooth,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
-                            child: Text(
-                              S.of(context).ledger_please_enable_bluetooth,
-                              style: Theme.of(context).textTheme.titleMedium,
-                              textAlign: TextAlign.center,
-                            ),
+                      if (!passportVM.isBleEnabled)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
+                          child: Text(
+                            S.of(context).ledger_please_enable_bluetooth,
+                            style: Theme.of(context).textTheme.titleMedium,
+                            textAlign: TextAlign.center,
                           ),
                         ),
-                      ),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(18),
+                      if (_passportError != null)
+                        Text(
+                          _passportError!,
+                          style: TextStyle(color: Theme.of(context).colorScheme.error),
+                          textAlign: TextAlign.center,
                         ),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          padding: EdgeInsets.zero,
-                          itemBuilder: (context, index) {
-                            final item = allDevices[index];
-                            return GestureDetector(
-                              onTap: () => _connectToDevice(item),
-                              behavior: HitTestBehavior.opaque,
-                              child: SizedBox(
-                                height: 48,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
-                                        spacing: 12,
-                                        children: [
-                                          Observer(
-                                            builder: (_) {
-                                              if (widget.hardwareWalletVM.isConnecting) {
-                                                return CupertinoActivityIndicator(
-                                                  animating: true,
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                                  radius: 12,
-                                                );
-                                              }
-
-                                              return CakeImageWidget(
-                                                imageUrl: _getDeviceTileLeading(item.type),
-                                                width: 24,
-                                                height: 24,
-                                                colorFilter: ColorFilter.mode(
-                                                  Theme.of(context).colorScheme.onSurfaceVariant,
-                                                  BlendMode.srcIn,
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                          Text(item.name),
-                                        ],
-                                      ),
-                                      Row(
-                                        spacing: 12,
-                                        children: [
-                                          if (item.connectionType ==
-                                              HardwareWalletConnectionType.ble)
+                      if (allDevices.isNotEmpty)
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.surfaceContainer,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            padding: EdgeInsets.zero,
+                            itemBuilder: (context, index) {
+                              final item = allDevices[index];
+                              return GestureDetector(
+                                onTap: () => _connectToDevice(item),
+                                behavior: HitTestBehavior.opaque,
+                                child: SizedBox(
+                                  height: 48,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Row(
+                                          spacing: 12,
+                                          children: [
                                             CakeImageWidget(
-                                              imageUrl: "assets/new-ui/bluetooth.svg",
+                                              imageUrl: _getDeviceTileLeading(item.type),
                                               width: 24,
                                               height: 24,
                                               colorFilter: ColorFilter.mode(
-                                                Theme.of(context).colorScheme.primary,
+                                                Theme.of(context).colorScheme.onSurfaceVariant,
                                                 BlendMode.srcIn,
                                               ),
                                             ),
-                                          CakeImageWidget(
-                                            imageUrl: "assets/new-ui/arrow_forward.svg",
-                                            height: 16,
-                                            colorFilter: ColorFilter.mode(
-                                              Theme.of(context).colorScheme.onSurfaceVariant,
-                                              BlendMode.srcIn,
-                                            ),
+                                            Text(item.name),
+                                          ],
+                                        ),
+                                        CakeImageWidget(
+                                          imageUrl: "assets/new-ui/arrow_forward.svg",
+                                          height: 16,
+                                          colorFilter: ColorFilter.mode(
+                                            Theme.of(context).colorScheme.onSurfaceVariant,
+                                            BlendMode.srcIn,
                                           ),
-                                        ],
-                                      ),
-                                    ],
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            );
-                          },
-                          separatorBuilder: (context, index) => Container(
-                            height: 1,
-                            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                              );
+                            },
+                            separatorBuilder: (context, index) => Container(
+                              height: 1,
+                              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                            ),
+                            itemCount: allDevices.length,
                           ),
-                          itemCount: allDevices.length,
                         ),
-                      ),
-                      if (widget.allowChangeWallet) ...[
-                        PrimaryButton(
-                          text: S.of(context).wallets,
-                          color: Theme.of(context).colorScheme.primary,
-                          textColor: Theme.of(context).colorScheme.onPrimary,
-                          onPressed: _onChangeWallet,
+                      if (allDevices.isNotEmpty)
+                        Text(
+                          passportVM.isConnected(widget.walletType)
+                              ? "Passport Prime is connected."
+                              : "Reconnect before restoring or signing.",
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          textAlign: TextAlign.center,
                         ),
-                      ],
                     ],
                   ),
                 ),
               ),
+              NewPrimaryButton(
+                text: allDevices.isEmpty ? "Scan Passport Prime QR" : "Reconnect Passport Prime",
+                color: Theme.of(context).colorScheme.primary,
+                textColor: Theme.of(context).colorScheme.onPrimary,
+                isLoading: _isPairingPassport,
+                onPressed: allDevices.isEmpty
+                    ? () => _pairPassportPrime(passportVM)
+                    : () => _connectToDevice(allDevices.first),
+              ),
+              const SizedBox(height: 12),
+              if (allDevices.isNotEmpty) ...[
+                NewPrimaryButton(
+                  text: "Pair another Passport",
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  textColor: Theme.of(context).colorScheme.primary,
+                  isLoading: _isPairingPassport,
+                  onPressed: () => _pairPassportPrime(passportVM),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (passportVM.isConnected(widget.walletType)) ...[
+                NewPrimaryButton(
+                  text: "Disconnect",
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  textColor: Theme.of(context).colorScheme.primary,
+                  onPressed: () => _disconnectPassportPrime(passportVM),
+                ),
+                const SizedBox(height: 12),
+              ],
               NewPrimaryButton(
                 text: S.of(context).how_to_connect,
                 color: Theme.of(context).colorScheme.surfaceContainer,
@@ -385,6 +543,44 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
           ),
         ),
       );
+
+  Future<void> _pairPassportPrime(PassportPrimeViewModel passportVM) async {
+    if (_isPairingPassport) {
+      return;
+    }
+
+    setState(() {
+      _isPairingPassport = true;
+      _passportError = null;
+    });
+
+    try {
+      final paired = await passportVM.pairFromQr(context, widget.walletType);
+      if (paired) {
+        widget.onConnectDevice(navigatorKey.currentContext!, passportVM);
+      }
+    } catch (error) {
+      setState(() => _passportError = error.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _isPairingPassport = false);
+      }
+    }
+  }
+
+  Future<void> _disconnectPassportPrime(PassportPrimeViewModel passportVM) async {
+    setState(() => _passportError = null);
+    try {
+      await passportVM.disconnect();
+      if (mounted) {
+        setState(() {});
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _passportError = error.toString());
+      }
+    }
+  }
 
   void _onChangeWallet() {
     Navigator.of(context).pushNamed(

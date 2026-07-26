@@ -444,7 +444,16 @@ class CWMonero extends Monero {
   @override
   void setHardwareWalletService(Object wallet, HardwareWalletService service) {
     final moneroWallet = wallet as MoneroWallet;
-    moneroWallet.trezorService = service as MoneroTrezorService;
+    switch (service) {
+      case MoneroTrezorService service:
+        moneroWallet.trezorService = service;
+        break;
+      case MoneroPassportPrimeService service:
+        moneroWallet.passportPrimeService = service;
+        break;
+      default:
+        throw Exception("Unsupported Monero hardware wallet service: ${service.runtimeType}");
+    }
   }
 
   @override
@@ -456,10 +465,20 @@ class CWMonero extends Monero {
       MoneroTrezorService(client);
 
   @override
+  HardwareWalletService getPassportHardwareWalletService() => MoneroPassportPrimeService();
+
+  @override
   Future<void> syncTrezor(Object wallet) async {
     final moneroWallet = wallet as MoneroWallet;
 
     return moneroWallet.syncTrezor();
+  }
+
+  @override
+  Future<void> syncPassportPrime(Object wallet) async {
+    final moneroWallet = wallet as MoneroWallet;
+
+    return moneroWallet.syncPassportPrime();
   }
 
   bool isViewOnly() => isViewOnlyBySpendKey(null);
