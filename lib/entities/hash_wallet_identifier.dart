@@ -6,7 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:hashlib/hashlib.dart';
 
 String createHashedWalletIdentifier(WalletBase wallet) {
-  final hashContent = wallet.seed ?? wallet.walletAddresses.primaryAddress;
+  final hashContent = walletIdentifierHashContent(
+    seed: wallet.seed,
+    primaryAddress: wallet.walletAddresses.primaryAddress,
+  );
 
   final salt = secrets.walletGroupSalt;
   final combined = '$salt.$hashContent';
@@ -17,3 +20,9 @@ String createHashedWalletIdentifier(WalletBase wallet) {
   }
   return digest.toString();
 }
+
+String walletIdentifierHashContent({
+  required String? seed,
+  required String primaryAddress,
+}) =>
+    seed?.isNotEmpty == true ? seed! : primaryAddress;

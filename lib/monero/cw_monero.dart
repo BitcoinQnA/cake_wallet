@@ -475,10 +475,32 @@ class CWMonero extends Monero {
   }
 
   @override
-  Future<void> syncPassportPrime(Object wallet) async {
+  Future<bool> syncPassportPrime(Object wallet, Money amount) async {
     final moneroWallet = wallet as MoneroWallet;
 
-    return moneroWallet.syncPassportPrime();
+    return moneroWallet.syncPassportPrime(amount);
+  }
+
+  @override
+  Future<MoneroVerifiedAddress> verifyPassportPrimeAddress(
+    Object wallet, {
+    required String walletAddress,
+    required int accountIndex,
+    required int addressIndex,
+    required String address,
+  }) async {
+    final moneroWallet = wallet as MoneroWallet;
+    final result = await moneroWallet.verifyPassportPrimeAddress(
+      walletAddress: walletAddress,
+      accountIndex: accountIndex,
+      addressIndex: addressIndex,
+      address: address,
+    );
+    return MoneroVerifiedAddress(
+      address: result.address,
+      accountIndex: result.accountIndex,
+      addressIndex: result.addressIndex,
+    );
   }
 
   bool isViewOnly() => isViewOnlyBySpendKey(null);

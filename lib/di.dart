@@ -201,7 +201,6 @@ import 'package:cake_wallet/store/templates/send_template_store.dart';
 import 'package:cake_wallet/store/wallet_list_store.dart';
 import 'package:cake_wallet/themes/core/theme_store.dart';
 import 'package:cake_wallet/tron/tron.dart';
-import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/payment_request.dart';
 import 'package:cake_wallet/view_model/advanced_privacy_settings_view_model.dart';
 import 'package:cake_wallet/view_model/animated_ur_model.dart';
@@ -937,25 +936,16 @@ Future<void> setup({
   getIt.registerFactory(
       () => SendTemplatePage(sendTemplateViewModel: getIt.get<SendTemplateViewModel>()));
 
-  if (DeviceInfo.instance.isMobile) {
-    getIt.registerFactory(
-      () => WalletListViewModel(
-        getIt.get<AppStore>(),
-        getIt.get<WalletLoadingService>(),
-        getIt.get<WalletManager>(),
-      ),
-    );
-  } else {
-    // register wallet list view model as singleton on desktop since it can be accessed
-    // from multiple places at the same time (Wallets DropDown, Wallets List in settings)
-    getIt.registerLazySingleton(
-      () => WalletListViewModel(
-        getIt.get<AppStore>(),
-        getIt.get<WalletLoadingService>(),
-        getIt.get<WalletManager>(),
-      ),
-    );
-  }
+  // The wallet list is rendered in multiple places and can also be mutated by
+  // background device requests. Keep one observable model so every surface
+  // sees an explicitly refreshed list immediately.
+  getIt.registerLazySingleton(
+    () => WalletListViewModel(
+      getIt.get<AppStore>(),
+      getIt.get<WalletLoadingService>(),
+      getIt.get<WalletManager>(),
+    ),
+  );
 
   getIt.registerFactoryParam<WalletListPage, Function(BuildContext)?, void>(
       (Function(BuildContext)? onWalletLoaded, _) => WalletListPage(

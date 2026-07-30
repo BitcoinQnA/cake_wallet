@@ -192,6 +192,45 @@ pub struct WdkMoneroWatchCredentialsResponse {
     pub watch_key: String,
     #[n(4)]
     pub restore_height: Option<u64>,
+    #[n(5)]
+    pub wallet_name: String,
+}
+
+/// Passport → phone: authoritative display metadata for an already-linked wallet.
+#[quantum_link]
+pub struct WdkMoneroWalletMetadata {
+    #[n(0)]
+    pub protocol_version: u8,
+    #[n(1)]
+    pub wallet_address: String,
+    #[n(2)]
+    pub wallet_name: String,
+}
+
+/// Passport → phone: request deletion of one linked Cake watch-only wallet.
+#[quantum_link]
+pub struct WdkMoneroWalletRemovalRequest {
+    #[n(0)]
+    pub protocol_version: u8,
+    #[n(1)]
+    pub request_id: Vec<u8>,
+    #[n(2)]
+    pub wallet_address: String,
+    #[n(3)]
+    pub wallet_name: String,
+}
+
+/// Phone → Passport: acknowledge the wallet-scoped deletion decision.
+#[quantum_link]
+pub struct WdkMoneroWalletRemovalResponse {
+    #[n(0)]
+    pub protocol_version: u8,
+    #[n(1)]
+    pub request_id: Vec<u8>,
+    #[n(2)]
+    pub wallet_address: String,
+    #[n(3)]
+    pub removed: bool,
 }
 
 /// Phone → Passport: newline-delimited CupCake `xmr-output` UR frames for key-image sync.
@@ -236,4 +275,38 @@ pub struct WdkMoneroSignTransactionResponse {
     pub request_id: Vec<u8>,
     #[n(2)]
     pub signed_tx_ur: String,
+}
+
+/// Phone → Passport: independently derive a Monero receive address for verification.
+#[quantum_link]
+pub struct WdkMoneroVerifyAddressRequest {
+    #[n(0)]
+    pub protocol_version: u8,
+    #[n(1)]
+    pub request_id: Vec<u8>,
+    #[n(2)]
+    pub wallet_address: String,
+    #[n(3)]
+    pub account_index: u32,
+    #[n(4)]
+    pub address_index: u32,
+    /// The receive address Cake expects for this wallet index. Passport derives
+    /// the same index from its private keys and compares the two on-device.
+    #[n(5)]
+    pub address: String,
+}
+
+/// Passport → phone: the Monero receive address derived and verified on-device.
+#[quantum_link]
+pub struct WdkMoneroVerifyAddressResponse {
+    #[n(0)]
+    pub protocol_version: u8,
+    #[n(1)]
+    pub request_id: Vec<u8>,
+    #[n(2)]
+    pub account_index: u32,
+    #[n(3)]
+    pub address_index: u32,
+    #[n(4)]
+    pub address: String,
 }

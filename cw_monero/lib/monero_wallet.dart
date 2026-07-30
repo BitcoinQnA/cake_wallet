@@ -37,6 +37,7 @@ import 'package:cw_monero/monero_unspent.dart';
 import 'package:cw_monero/monero_wallet_addresses.dart';
 import 'package:cw_monero/monero_wallet_service.dart';
 import 'package:cw_monero/passport_prime.dart';
+import 'package:cw_monero/passport_prime_output_sync.dart';
 import 'package:cw_monero/pending_monero_transaction.dart';
 import 'package:cw_monero/trezor.dart';
 import 'package:flutter/foundation.dart';
@@ -344,12 +345,13 @@ abstract class MoneroWalletBase
 
   bool importKeyImagesUR(String ur) {
     final retStatus = currentWallet!.importKeyImagesUR(ur);
-    final status = currentWallet!.status();
-    if (status != 0) {
-      final err = currentWallet!.errorString();
-      throw Exception("unable to import key images: $err");
+    if (!retStatus) {
+      final err = currentWallet!.errorString().trim();
+      throw Exception(
+        err.isEmpty ? "Monero rejected the key images without an error message" : err,
+      );
     }
-    return retStatus;
+    return true;
   }
 
   Map<String, String> exportOutputsUR() {
@@ -381,6 +383,10 @@ abstract class MoneroWalletBase
             amount.amount.toInt()) ||
         currentWallet!.hasUnknownKeyImages();
   }
+
+  bool hasSpendableOutputBalance(Money amount) =>
+      currentWallet!.viewOnlyBalance(accountIndex: walletAddresses.account!.id) >=
+      amount.amount.toInt();
 
   MoneroTrezorService? trezorService;
   MoneroPassportPrimeService? passportPrimeService;
@@ -416,21 +422,68 @@ abstract class MoneroWalletBase
     return trezor.signTransaction(json);
   }
 
-  Future<void> syncPassportPrime() async {
+  Future<bool> syncPassportPrime(Money amount) async {
     if (passportPrimeService == null) throw Exception("Passport Prime not connected");
 
-    final outputs = exportOutputsUR();
-    final outputsUr = outputs['Outputs (all)'] ?? outputs.values.last;
     final passport = await _getPassportPrime();
-    final response = await passport.keyImageSync(outputsUr);
-    final success = importKeyImagesUR(response);
+    final isReady = await syncPassportPrimeOutputSnapshots(
+      isReadyToSpend: () => hasSpendableOutputBalance(amount),
+      syncSnapshot: () async {
+        final outputsUr = await runPassportPrimeOutputSyncPhase(
+          phase: PassportPrimeOutputSyncPhase.exportOutputs,
+          action: () async {
+            final outputs = exportOutputsUR();
+            return outputs['Outputs (all)'] ?? outputs.values.last;
+          },
+        );
+        final response = await runPassportPrimeOutputSyncPhase(
+          phase: PassportPrimeOutputSyncPhase.requestKeyImages,
+          action: () => passport.keyImageSync(outputsUr),
+        );
+        await runPassportPrimeOutputSyncPhase(
+          phase: PassportPrimeOutputSyncPhase.importKeyImages,
+          action: () => runPassportPrimeKeyImageImport(
+            isTrustedDaemon: monero_wallet.trustedDaemon,
+            setTrustedDaemon: (trusted) async {
+              await monero_wallet.setTrustedDaemon(trusted);
+            },
+            importKeyImages: () async => importKeyImagesUR(response),
+          ),
+        );
 
-    if (!success) throw Exception(currentWallet!.errorString());
+        // The native wallet owns the imported key images immediately. Its normal
+        // refresh and autosave cycles persist them without racing transaction creation.
+      },
+    );
+
+    if (!isReady) {
+      printV(
+        'Passport Prime output sync exhausted fresh snapshots while the Monero output set '
+        'was still changing',
+      );
+    }
+
+    return isReady;
   }
 
   Future<String> signPassportPrimeTransaction(String unsignedTxUr) async {
     final passport = await _getPassportPrime();
     return passport.signTransaction(unsignedTxUr);
+  }
+
+  Future<MoneroPassportVerifiedAddress> verifyPassportPrimeAddress({
+    required String walletAddress,
+    required int accountIndex,
+    required int addressIndex,
+    required String address,
+  }) async {
+    final passport = await _getPassportPrime();
+    return passport.verifyAddress(
+      walletAddress: walletAddress,
+      accountIndex: accountIndex,
+      addressIndex: addressIndex,
+      address: address,
+    );
   }
 
   @override

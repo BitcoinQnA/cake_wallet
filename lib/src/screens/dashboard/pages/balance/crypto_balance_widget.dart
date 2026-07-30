@@ -40,7 +40,7 @@ class CryptoBalanceWidget extends StatelessWidget {
       case HardwareWalletType.trezor:
         return "assets/new-ui/hardware_wallets/device_trezor_safe_5.svg";
       case HardwareWalletType.passportPrime:
-        return "assets/images/hardware_wallet/foundation_man.svg";
+        return "assets/images/hardware_wallet/foundation.svg";
       case HardwareWalletType.cupcake:
         return "assets/images/cupcake.svg";
       case HardwareWalletType.coldcard:
@@ -112,7 +112,13 @@ class CryptoBalanceWidget extends StatelessWidget {
                                       child: SvgPicture.asset(
                                         hardwareWalletIcon!,
                                         width: 24,
-                                        color: Theme.of(context).colorScheme.onSurface,
+                                        colorFilter: dashboardViewModel.wallet.hardwareWalletType ==
+                                                HardwareWalletType.passportPrime
+                                            ? null
+                                            : ColorFilter.mode(
+                                                Theme.of(context).colorScheme.onSurface,
+                                                BlendMode.srcIn,
+                                              ),
                                       ),
                                     ),
                                   if (dashboardViewModel

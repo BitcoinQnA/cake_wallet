@@ -14,8 +14,13 @@ import 'package:ur/ur_decoder.dart';
 
 var isQrScannerShown = false;
 
+typedef QrResultValidator = bool Function(String value);
+
 Future<String?> presentQRScanner(BuildContext context,
-    {bool showHelp = false, bool showManualInput = true, bool useModal = false}) async {
+    {bool showHelp = false,
+    bool showManualInput = true,
+    bool useModal = false,
+    QrResultValidator? resultValidator}) async {
   isQrScannerShown = true;
   try {
     final result = useModal
@@ -24,6 +29,7 @@ Future<String?> presentQRScanner(BuildContext context,
             builder: (context) => ScanPage(
                   showHelp: showHelp,
                   showManualInput: showManualInput,
+                  resultValidator: resultValidator,
                 ))
         : await Navigator.of(context).push<String>(
             CupertinoPageRoute(
@@ -31,6 +37,7 @@ Future<String?> presentQRScanner(BuildContext context,
                 return ScanPage(
                   showHelp: showHelp,
                   showManualInput: showManualInput,
+                  resultValidator: resultValidator,
                 );
               },
             ),
@@ -83,15 +90,17 @@ class _BarcodeScannerSimpleState extends State<BarcodeScannerSimple> {
   void _handleBarcodeInternal(BarcodeCapture barcodes) {
     for (final barcode in barcodes.barcodes) {
       // don't handle unknown QR codes
-      if (barcode.rawValue?.trim().isEmpty ?? false == false) continue;
-      if (barcode.rawValue!.startsWith("ur:")) {
-        if (urCodes.contains(barcode.rawValue)) continue;
-        decoder.receivePart(barcode.rawValue!);
+      if (barcode.rawValue?.trim().isEmpty ?? true) continue;
+      final rawValue = barcode.rawValue!.trim();
+      if (rawValue.toLowerCase().startsWith("ur:")) {
+        final urPart = rawValue.toLowerCase();
+        if (urCodes.contains(urPart)) continue;
+        decoder.receivePart(urPart);
         setState(() {
-          urCodes.add(barcode.rawValue!);
+          urCodes.add(urPart);
           ur = URQRToURQRData(urCodes);
         });
-        if (decoder.estimatedPercentComplete() == 1) {
+        if (decoder.isSuccess()) {
           setState(() {
             popped = true;
           });
@@ -138,7 +147,7 @@ class _BarcodeScannerSimpleState extends State<BarcodeScannerSimple> {
           if (decoder.expectedPartCount() != null)
             Center(
               child: Text(
-                "${decoder.processedPartsCount()}/${decoder.expectedPartCount()!}",
+                "${min(decoder.processedPartsCount(), decoder.expectedPartCount()!)}/${decoder.expectedPartCount()!}",
                 style: Theme.of(context)
                     .textTheme
                     .displayLarge
@@ -154,9 +163,12 @@ class _BarcodeScannerSimpleState extends State<BarcodeScannerSimple> {
                   painter: ProgressPainter(
                     urQrProgress: URQrProgress(
                       expectedPartCount: decoder.expectedPartCount() ?? 0,
-                      processedPartsCount: decoder.processedPartsCount(),
+                      processedPartsCount: min(
+                        decoder.processedPartsCount(),
+                        decoder.expectedPartCount() ?? decoder.processedPartsCount(),
+                      ),
                       receivedPartIndexes: decoder.receivedPartIndexes().toList(),
-                      percentage: decoder.estimatedPercentComplete(),
+                      percentage: decoder.estimatedPercentComplete().clamp(0.0, 1.0).toDouble(),
                     ),
                   ),
                 ),
@@ -326,7 +338,7 @@ URQRData URQRToURQRData(List<String> urqr_) {
   return URQRData(
     tag: tag,
     str: bw,
-    progress: count == 0 ? 0 : (urqr.length / count),
+    progress: count == 0 ? 0 : min(urqr.length / count, 1.0),
     count: count,
     error: error ?? "",
     inputs: urqr,

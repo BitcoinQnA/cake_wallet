@@ -17,10 +17,16 @@ import 'package:flutter/services.dart';
 import 'package:ur/ur_decoder.dart';
 
 class ScanPage extends StatefulWidget {
-  const ScanPage({super.key, this.showHelp = false, this.showManualInput = true});
+  const ScanPage({
+    super.key,
+    this.showHelp = false,
+    this.showManualInput = true,
+    this.resultValidator,
+  });
 
   final bool showHelp;
   final bool showManualInput;
+  final QrResultValidator? resultValidator;
 
   @override
   State<ScanPage> createState() => _ScanPageState();
@@ -35,7 +41,7 @@ class _ScanPageState extends State<ScanPage> {
   final FocusNode textFocusNode = FocusNode();
   List<String> urCodes = [];
   late var ur = URQRToURQRData(urCodes);
-  final decoder = URDecoder();
+  var decoder = URDecoder();
   bool popped = false;
   Barcode? _barcode;
 
@@ -67,6 +73,10 @@ class _ScanPageState extends State<ScanPage> {
     final buttonColor = _frontFlashMode ? Colors.black.withAlpha(40) : Colors.white.withAlpha(40);
     final buttonIconColor = _frontFlashMode ? Colors.black : Colors.white;
     final isScanningURQR = decoder.processedPartsCount() > 0;
+    final expectedPartCount = decoder.expectedPartCount() ?? 0;
+    final processedPartCount = expectedPartCount == 0
+        ? decoder.processedPartsCount()
+        : min(decoder.processedPartsCount(), expectedPartCount);
     final double targetRadius = isScanningURQR ? (cutoutSize / 2) : cutoutRadius;
 
     return Material(
@@ -342,10 +352,10 @@ class _ScanPageState extends State<ScanPage> {
             child: Center(
               child: SegmentedCircularProgress(
                   progress: URQrProgress(
-                    expectedPartCount: decoder.expectedPartCount() ?? 0,
-                    processedPartsCount: decoder.processedPartsCount(),
+                    expectedPartCount: expectedPartCount,
+                    processedPartsCount: processedPartCount,
                     receivedPartIndexes: decoder.receivedPartIndexes().toList(),
-                    percentage: decoder.estimatedPercentComplete(),
+                    percentage: decoder.estimatedPercentComplete().clamp(0.0, 1.0).toDouble(),
                   ),
                   size: cutoutSize + 20,
                   activeColor: Theme.of(context).colorScheme.primary,
@@ -364,7 +374,7 @@ class _ScanPageState extends State<ScanPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      "${decoder.processedPartsCount()}",
+                      "$processedPartCount",
                       style: TextStyle(
                           fontSize: 45,
                           fontWeight: FontWeight.w500,
@@ -412,21 +422,36 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   void _handleBarcodeInternal(BarcodeCapture barcodes) {
+    if (popped || !mounted) {
+      return;
+    }
+
     for (final barcode in barcodes.barcodes) {
-      if (barcode.rawValue?.trim().isEmpty ?? false == false) continue;
-      if (barcode.rawValue!.startsWith("ur:")) {
-        if (urCodes.contains(barcode.rawValue)) continue;
-        decoder.receivePart(barcode.rawValue!);
+      if (barcode.rawValue?.trim().isEmpty ?? true) continue;
+      final rawValue = barcode.rawValue!.trim();
+      if (rawValue.toLowerCase().startsWith("ur:")) {
+        final urPart = rawValue.toLowerCase();
+        if (urCodes.contains(urPart)) continue;
+        decoder.receivePart(urPart);
         setState(() {
-          urCodes.add(barcode.rawValue!);
+          urCodes.add(urPart);
           ur = URQRToURQRData(urCodes);
         });
-        if (decoder.estimatedPercentComplete() == 1) {
-          setState(() {
-            popped = true;
-          });
+        if (decoder.isSuccess()) {
+          if (popped) {
+            return;
+          }
+
+          final result = ur.inputs.join("\n");
+          if (!_shouldAccept(result)) {
+            _resetUrDecoder();
+            return;
+          }
+          popped = true;
           SchedulerBinding.instance.addPostFrameCallback((_) {
-            Navigator.of(context).pop(ur.inputs.join("\n"));
+            if (mounted) {
+              Navigator.of(context).pop(result);
+            }
           });
         }
         ;
@@ -434,16 +459,45 @@ class _ScanPageState extends State<ScanPage> {
     }
     if (urCodes.isNotEmpty) return;
     if (mounted) {
+      String? rawResult;
+      Barcode? rawBarcode;
+      for (final barcode in barcodes.barcodes) {
+        final value = barcode.rawValue?.trim();
+        if (value != null && value.isNotEmpty) {
+          rawResult = value;
+          rawBarcode = barcode;
+          break;
+        }
+      }
+
+      if (rawResult == null) {
+        return;
+      }
+
+      if (!_shouldAccept(rawResult)) {
+        return;
+      }
+
       setState(() {
-        _barcode = barcodes.barcodes.firstOrNull;
+        _barcode = rawBarcode;
       });
       if (_barcode != null && popped != true) {
         setState(() {
           popped = true;
         });
-        Navigator.of(context).pop(_barcode!.rawValue ?? _barcode!.rawBytes);
+        Navigator.of(context).pop(rawResult);
       }
     }
+  }
+
+  bool _shouldAccept(String value) => widget.resultValidator?.call(value) ?? true;
+
+  void _resetUrDecoder() {
+    setState(() {
+      urCodes = [];
+      ur = URQRToURQRData(urCodes);
+      decoder = URDecoder();
+    });
   }
 }
 

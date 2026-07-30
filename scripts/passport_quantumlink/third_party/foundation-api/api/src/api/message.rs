@@ -29,6 +29,8 @@ use crate::{
         WdkEvmAccountRequest, WdkEvmAccountResponse, WdkEvmSignTransactionRequest,
         WdkEvmSignTransactionResponse, WdkMoneroKeyImageSyncRequest, WdkMoneroKeyImageSyncResponse,
         WdkMoneroSignTransactionRequest, WdkMoneroSignTransactionResponse,
+        WdkMoneroVerifyAddressRequest, WdkMoneroVerifyAddressResponse, WdkMoneroWalletMetadata,
+        WdkMoneroWalletRemovalRequest, WdkMoneroWalletRemovalResponse,
         WdkMoneroWatchCredentialsRequest, WdkMoneroWatchCredentialsResponse, WdkRequestCancelled,
         WdkRequestRejected,
     },
@@ -212,4 +214,14 @@ pub enum QuantumLinkMessage {
     WdkMoneroSignTransactionRequest(WdkMoneroSignTransactionRequest),
     #[n(64)]
     WdkMoneroSignTransactionResponse(WdkMoneroSignTransactionResponse),
+    #[n(65)]
+    WdkMoneroVerifyAddressRequest(WdkMoneroVerifyAddressRequest),
+    #[n(66)]
+    WdkMoneroVerifyAddressResponse(WdkMoneroVerifyAddressResponse),
+    #[n(67)]
+    WdkMoneroWalletMetadata(WdkMoneroWalletMetadata),
+    #[n(68)]
+    WdkMoneroWalletRemovalRequest(WdkMoneroWalletRemovalRequest),
+    #[n(69)]
+    WdkMoneroWalletRemovalResponse(WdkMoneroWalletRemovalResponse),
 }

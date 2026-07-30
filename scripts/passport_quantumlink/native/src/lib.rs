@@ -21,6 +21,7 @@ use foundation_api::status::Heartbeat;
 use foundation_api::wdk::{
     WdkBtcAccountRequest, WdkBtcSignPsbtRequest, WdkEvmAccountRequest,
     WdkEvmSignTransactionRequest, WdkMoneroKeyImageSyncRequest, WdkMoneroSignTransactionRequest,
+    WdkMoneroVerifyAddressRequest, WdkMoneroWalletRemovalResponse,
     WdkMoneroWatchCredentialsRequest, WdkRequestCancelled, WDK_BITCOIN_TESTNET,
     WDK_PROTOCOL_VERSION, WDK_SEPOLIA_CHAIN_ID,
 };
@@ -39,6 +40,7 @@ const MAX_SIGNED_BTC_TRANSACTION_LEN: usize = 100_000;
 const MAX_MONERO_UR_LEN: usize = 1_048_576;
 const MAX_MONERO_ADDRESS_LEN: usize = 128;
 const MONERO_VIEW_KEY_HEX_LEN: usize = 64;
+const MAX_MONERO_WALLET_NAME_LEN: usize = 33;
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum QlError {
@@ -61,11 +63,14 @@ pub struct DecodedMessage {
     pub derivation_path: String,
     pub address: String,
     pub watch_key: String,
+    pub wallet_name: String,
     pub restore_height: Option<u64>,
     pub public_key: Vec<u8>,
     pub signed_transaction: Vec<u8>,
     pub key_images_ur: String,
     pub signed_transaction_ur: String,
+    pub account_index: u32,
+    pub address_index: u32,
     pub reason_code: u8,
     pub message: String,
 }
@@ -79,11 +84,14 @@ impl DecodedMessage {
             derivation_path: String::new(),
             address: String::new(),
             watch_key: String::new(),
+            wallet_name: String::new(),
             restore_height: None,
             public_key: Vec::new(),
             signed_transaction: Vec::new(),
             key_images_ur: String::new(),
             signed_transaction_ur: String::new(),
+            account_index: 0,
+            address_index: 0,
             reason_code: 0,
             message: String::new(),
         }
@@ -352,6 +360,57 @@ pub fn build_wdk_monero_sign_transaction_request(
     )
 }
 
+/// Ask Passport to independently derive and confirm a Monero receive address.
+#[uniffi::export]
+pub fn build_wdk_monero_verify_address_request(
+    identity: Vec<u8>,
+    prime_xid: Vec<u8>,
+    request_id: Vec<u8>,
+    wallet_address: String,
+    account_index: u32,
+    address_index: u32,
+    address: String,
+) -> Result<Vec<Vec<u8>>, QlError> {
+    validate_request_id(&request_id)?;
+    validate_monero_address(&wallet_address)?;
+    validate_monero_address(&address)?;
+    seal_envoy(
+        &identity,
+        &prime_xid,
+        QuantumLinkMessage::WdkMoneroVerifyAddressRequest(WdkMoneroVerifyAddressRequest {
+            protocol_version: WDK_PROTOCOL_VERSION,
+            request_id,
+            wallet_address,
+            account_index,
+            address_index,
+            address,
+        }),
+    )
+}
+
+/// Acknowledge a Passport-initiated, wallet-scoped removal request.
+#[uniffi::export]
+pub fn build_wdk_monero_wallet_removal_response(
+    identity: Vec<u8>,
+    prime_xid: Vec<u8>,
+    request_id: Vec<u8>,
+    wallet_address: String,
+    removed: bool,
+) -> Result<Vec<Vec<u8>>, QlError> {
+    validate_request_id(&request_id)?;
+    validate_monero_address(&wallet_address)?;
+    seal_envoy(
+        &identity,
+        &prime_xid,
+        QuantumLinkMessage::WdkMoneroWalletRemovalResponse(WdkMoneroWalletRemovalResponse {
+            protocol_version: WDK_PROTOCOL_VERSION,
+            request_id,
+            wallet_address,
+            removed,
+        }),
+    )
+}
+
 /// Cancel a pending review request.
 #[uniffi::export]
 pub fn build_wdk_request_cancelled(
@@ -543,7 +602,28 @@ impl QlSession {
                 decoded.request_id = response.request_id;
                 decoded.address = response.address;
                 decoded.watch_key = response.watch_key;
+                decoded.wallet_name = response.wallet_name;
                 decoded.restore_height = response.restore_height;
+                decoded
+            }
+            QuantumLinkMessage::WdkMoneroWalletMetadata(metadata) => {
+                validate_response_version(metadata.protocol_version)?;
+                validate_monero_address(&metadata.wallet_address)?;
+                validate_monero_wallet_name(&metadata.wallet_name)?;
+                let mut decoded = DecodedMessage::kind("WdkMoneroWalletMetadata");
+                decoded.address = metadata.wallet_address;
+                decoded.wallet_name = metadata.wallet_name;
+                decoded
+            }
+            QuantumLinkMessage::WdkMoneroWalletRemovalRequest(request) => {
+                validate_response_version(request.protocol_version)?;
+                validate_request_id(&request.request_id)?;
+                validate_monero_address(&request.wallet_address)?;
+                validate_monero_wallet_name(&request.wallet_name)?;
+                let mut decoded = DecodedMessage::kind("WdkMoneroWalletRemovalRequest");
+                decoded.request_id = request.request_id;
+                decoded.address = request.wallet_address;
+                decoded.wallet_name = request.wallet_name;
                 decoded
             }
             QuantumLinkMessage::WdkMoneroKeyImageSyncResponse(response) => {
@@ -566,6 +646,17 @@ impl QlSession {
                 let mut decoded = DecodedMessage::kind("WdkMoneroSignTransactionResponse");
                 decoded.request_id = response.request_id;
                 decoded.signed_transaction_ur = response.signed_tx_ur;
+                decoded
+            }
+            QuantumLinkMessage::WdkMoneroVerifyAddressResponse(response) => {
+                validate_response_version(response.protocol_version)?;
+                validate_request_id(&response.request_id)?;
+                validate_monero_address(&response.address)?;
+                let mut decoded = DecodedMessage::kind("WdkMoneroVerifyAddressResponse");
+                decoded.request_id = response.request_id;
+                decoded.address = response.address;
+                decoded.account_index = response.account_index;
+                decoded.address_index = response.address_index;
                 decoded
             }
             QuantumLinkMessage::WdkRequestRejected(response) => {
@@ -652,9 +743,19 @@ fn validate_btc_address(address: &str) -> Result<(), QlError> {
 }
 
 fn validate_monero_address(address: &str) -> Result<(), QlError> {
-    if address.is_empty()
+    if !matches!(address.len(), 95 | 106)
         || address.len() > MAX_MONERO_ADDRESS_LEN
-        || !address.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        || !address.bytes().all(|byte| {
+            matches!(
+                byte,
+                b'1'..=b'9'
+                    | b'A'..=b'H'
+                    | b'J'..=b'N'
+                    | b'P'..=b'Z'
+                    | b'a'..=b'k'
+                    | b'm'..=b'z'
+            )
+        })
     {
         return Err(QlError::Failed("invalid Monero address".into()));
     }
@@ -666,6 +767,18 @@ fn validate_monero_view_key(view_key: &str) -> Result<(), QlError> {
         || !view_key.bytes().all(|byte| byte.is_ascii_hexdigit())
     {
         return Err(QlError::Failed("invalid Monero view key".into()));
+    }
+    Ok(())
+}
+
+fn validate_monero_wallet_name(name: &str) -> Result<(), QlError> {
+    if name.is_empty()
+        || name.len() > MAX_MONERO_WALLET_NAME_LEN
+        || !name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b' ' | b'-' | b'_'))
+    {
+        return Err(QlError::Failed("invalid Monero wallet name".into()));
     }
     Ok(())
 }
@@ -755,7 +868,10 @@ mod tests {
         PassportColor, PassportFirmwareVersion, PassportModel, PassportSerial,
     };
     use foundation_api::status::DeviceStatus;
-    use foundation_api::wdk::WdkMoneroSignTransactionResponse;
+    use foundation_api::wdk::{
+        WdkMoneroSignTransactionResponse, WdkMoneroVerifyAddressResponse, WdkMoneroWalletMetadata,
+        WdkMoneroWalletRemovalRequest,
+    };
 
     #[test]
     fn validates_canonical_decimal_quantities() {
@@ -921,6 +1037,46 @@ mod tests {
     }
 
     #[test]
+    fn builds_monero_address_verification_request_for_a_valid_wallet() {
+        let phone = QuantumLinkIdentity::generate();
+        let passport = QuantumLinkIdentity::generate();
+        let request_id = vec![3; REQUEST_ID_LEN];
+        let address =
+            "48HHtdQvxyH5jwX5N6fAQD6rxx7EQT7GKZvsixtgJRkRaD8wHqwKp6eGSuStiUN5MHXR19vF3W4Jc7MumryYTTH7LGTfanS";
+
+        assert!(build_wdk_monero_verify_address_request(
+            phone.to_bytes(),
+            passport.xid_document.to_cbor_data(),
+            request_id.clone(),
+            address.into(),
+            2,
+            7,
+            address.into(),
+        )
+        .is_ok());
+        assert!(build_wdk_monero_verify_address_request(
+            phone.to_bytes(),
+            passport.xid_document.to_cbor_data(),
+            request_id,
+            "not-a-monero-address".into(),
+            2,
+            7,
+            address.into(),
+        )
+        .is_err());
+        assert!(build_wdk_monero_verify_address_request(
+            phone.to_bytes(),
+            passport.xid_document.to_cbor_data(),
+            vec![4; REQUEST_ID_LEN],
+            address.into(),
+            2,
+            7,
+            "not-a-monero-address".into(),
+        )
+        .is_err());
+    }
+
+    #[test]
     fn decodes_authenticated_monero_signed_transaction_response() {
         let phone = QuantumLinkIdentity::generate();
         let passport = QuantumLinkIdentity::generate();
@@ -961,5 +1117,148 @@ mod tests {
         assert_eq!(decoded.kind, "WdkMoneroSignTransactionResponse");
         assert_eq!(decoded.request_id, request_id);
         assert_eq!(decoded.signed_transaction_ur, signed_tx_ur);
+    }
+
+    #[test]
+    fn decodes_authenticated_monero_verified_address_response() {
+        let phone = QuantumLinkIdentity::generate();
+        let passport = QuantumLinkIdentity::generate();
+        let session = QlSession::new(phone.to_bytes()).unwrap();
+        session
+            .set_expected_peer(passport.xid_document.to_cbor_data())
+            .unwrap();
+        let request_id = vec![6; REQUEST_ID_LEN];
+        let address =
+            "48HHtdQvxyH5jwX5N6fAQD6rxx7EQT7GKZvsixtgJRkRaD8wHqwKp6eGSuStiUN5MHXR19vF3W4Jc7MumryYTTH7LGTfanS";
+
+        let message = PassportMessage {
+            message: QuantumLinkMessage::WdkMoneroVerifyAddressResponse(
+                WdkMoneroVerifyAddressResponse {
+                    protocol_version: WDK_PROTOCOL_VERSION,
+                    request_id: request_id.clone(),
+                    account_index: 2,
+                    address_index: 7,
+                    address: address.into(),
+                },
+            ),
+            status: DeviceStatus {
+                version: "test".into(),
+                battery_level: 100,
+            },
+            protocol_version: Some(PROTOCOL_VERSION),
+        };
+        let envelope = message.seal(
+            (
+                passport.private_keys.as_ref().unwrap(),
+                &passport.xid_document,
+            ),
+            &phone.xid_document,
+        );
+
+        let mut decoded = None;
+        for frame in frames(&envelope.to_cbor_data()) {
+            decoded = session.feed(frame).unwrap().or(decoded);
+        }
+        let decoded = decoded.expect("verified address response should reassemble");
+        assert_eq!(decoded.kind, "WdkMoneroVerifyAddressResponse");
+        assert_eq!(decoded.request_id, request_id);
+        assert_eq!(decoded.account_index, 2);
+        assert_eq!(decoded.address_index, 7);
+        assert_eq!(decoded.address, address);
+    }
+
+    #[test]
+    fn decodes_authenticated_monero_wallet_metadata() {
+        let phone = QuantumLinkIdentity::generate();
+        let passport = QuantumLinkIdentity::generate();
+        let session = QlSession::new(phone.to_bytes()).unwrap();
+        session
+            .set_expected_peer(passport.xid_document.to_cbor_data())
+            .unwrap();
+        let address =
+            "48HHtdQvxyH5jwX5N6fAQD6rxx7EQT7GKZvsixtgJRkRaD8wHqwKp6eGSuStiUN5MHXR19vF3W4Jc7MumryYTTH7LGTfanS";
+
+        let message = PassportMessage {
+            message: QuantumLinkMessage::WdkMoneroWalletMetadata(WdkMoneroWalletMetadata {
+                protocol_version: WDK_PROTOCOL_VERSION,
+                wallet_address: address.into(),
+                wallet_name: "Travel Wallet".into(),
+            }),
+            status: DeviceStatus {
+                version: "test".into(),
+                battery_level: 100,
+            },
+            protocol_version: Some(PROTOCOL_VERSION),
+        };
+        let envelope = message.seal(
+            (
+                passport.private_keys.as_ref().unwrap(),
+                &passport.xid_document,
+            ),
+            &phone.xid_document,
+        );
+
+        let mut decoded = None;
+        for frame in frames(&envelope.to_cbor_data()) {
+            decoded = session.feed(frame).unwrap().or(decoded);
+        }
+        let decoded = decoded.expect("wallet metadata should reassemble");
+        assert_eq!(decoded.kind, "WdkMoneroWalletMetadata");
+        assert_eq!(decoded.address, address);
+        assert_eq!(decoded.wallet_name, "Travel Wallet");
+    }
+
+    #[test]
+    fn decodes_removal_request_and_builds_acknowledgement() {
+        let phone = QuantumLinkIdentity::generate();
+        let passport = QuantumLinkIdentity::generate();
+        let session = QlSession::new(phone.to_bytes()).unwrap();
+        session
+            .set_expected_peer(passport.xid_document.to_cbor_data())
+            .unwrap();
+        let request_id = vec![8; REQUEST_ID_LEN];
+        let address =
+            "48HHtdQvxyH5jwX5N6fAQD6rxx7EQT7GKZvsixtgJRkRaD8wHqwKp6eGSuStiUN5MHXR19vF3W4Jc7MumryYTTH7LGTfanS";
+        let message = PassportMessage {
+            message: QuantumLinkMessage::WdkMoneroWalletRemovalRequest(
+                WdkMoneroWalletRemovalRequest {
+                    protocol_version: WDK_PROTOCOL_VERSION,
+                    request_id: request_id.clone(),
+                    wallet_address: address.into(),
+                    wallet_name: "Travel Wallet".into(),
+                },
+            ),
+            status: DeviceStatus {
+                version: "test".into(),
+                battery_level: 100,
+            },
+            protocol_version: Some(PROTOCOL_VERSION),
+        };
+        let envelope = message.seal(
+            (
+                passport.private_keys.as_ref().unwrap(),
+                &passport.xid_document,
+            ),
+            &phone.xid_document,
+        );
+
+        let mut decoded = None;
+        for frame in frames(&envelope.to_cbor_data()) {
+            decoded = session.feed(frame).unwrap().or(decoded);
+        }
+        let decoded = decoded.expect("wallet-removal request should reassemble");
+        assert_eq!(decoded.kind, "WdkMoneroWalletRemovalRequest");
+        assert_eq!(decoded.request_id, request_id);
+        assert_eq!(decoded.address, address);
+        assert_eq!(decoded.wallet_name, "Travel Wallet");
+        assert!(!build_wdk_monero_wallet_removal_response(
+            phone.to_bytes(),
+            passport.xid_document.to_cbor_data(),
+            request_id,
+            address.into(),
+            true,
+        )
+        .unwrap()
+        .is_empty());
     }
 }

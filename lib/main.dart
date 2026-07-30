@@ -7,9 +7,12 @@ import 'package:cake_wallet/app_scroll_behavior.dart';
 import 'package:cake_wallet/core/auth_service.dart';
 import 'package:cake_wallet/core/background_sync.dart';
 import 'package:cake_wallet/core/node_switching_service.dart';
+import 'package:cake_wallet/core/passport_wallet_name_sync_service.dart';
+import 'package:cake_wallet/core/passport_wallet_removal_service.dart';
 import 'package:cake_wallet/core/reset_service.dart';
 import 'package:cake_wallet/core/secure_storage.dart';
 import 'package:cake_wallet/core/trade_monitor.dart';
+import 'package:cake_wallet/core/wallet_loading_service.dart';
 import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/contact.dart';
 import 'package:cake_wallet/entities/default_settings_migration.dart';
@@ -19,6 +22,7 @@ import 'package:cake_wallet/entities/language_service.dart';
 import 'package:cake_wallet/entities/node_check.dart';
 import 'package:cake_wallet/entities/template.dart';
 import 'package:cake_wallet/entities/transaction_description.dart';
+import 'package:cake_wallet/entities/wallet_manager.dart';
 import 'package:cake_wallet/exchange/exchange_template.dart';
 import 'package:cake_wallet/exchange/trade_legacy.dart';
 import 'package:cake_wallet/generated/i18n.dart';
@@ -38,6 +42,7 @@ import 'package:cake_wallet/utils/exception_handler.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cake_wallet/view_model/link_view_model.dart';
+import 'package:cake_wallet/view_model/wallet_list/wallet_list_view_model.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
 import 'package:cw_core/address_info.dart';
 import 'package:cw_core/cake_hive.dart';
@@ -58,6 +63,7 @@ import 'package:cw_core/utils/proxy_logger/memory_proxy_logger.dart';
 import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_core/utils/tor/abstract.dart';
 import 'package:cw_core/wallet_info.dart';
+import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:cw_core/window_size.dart';
 import 'package:flutter/foundation.dart';
@@ -377,6 +383,37 @@ class App extends StatefulWidget {
 }
 
 class AppState extends State<App> with SingleTickerProviderStateMixin {
+  PassportWalletNameSyncService? _passportWalletNameSyncService;
+  PassportWalletRemovalService? _passportWalletRemovalService;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.isAndroid) {
+      _passportWalletNameSyncService = PassportWalletNameSyncService(
+        walletLoadingService: getIt.get<WalletLoadingService>(),
+        appStore: getIt.get<AppStore>(),
+        sharedPreferences: getIt.get<SharedPreferences>(),
+      )..start();
+      _passportWalletRemovalService = PassportWalletRemovalService(
+        authService: getIt.get<AuthService>(),
+        appStore: getIt.get<AppStore>(),
+        walletManager: getIt.get<WalletManager>(),
+        sharedPreferences: getIt.get<SharedPreferences>(),
+        navigatorKey: navigatorKey,
+        removeWallet: (wallet) => getIt.get<WalletService>(param1: wallet.type).remove(wallet.name),
+        refreshWalletList: () => getIt.get<WalletListViewModel>().updateList(),
+      )..start();
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_passportWalletNameSyncService?.dispose());
+    unawaited(_passportWalletRemovalService?.dispose());
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Observer(

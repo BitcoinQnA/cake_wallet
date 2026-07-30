@@ -14,7 +14,10 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -33,6 +36,8 @@ import uniffi.quantumlink_mobile.buildUnpairingRequest
 import uniffi.quantumlink_mobile.buildUnpairingResponse
 import uniffi.quantumlink_mobile.buildWdkMoneroKeyImageSyncRequest
 import uniffi.quantumlink_mobile.buildWdkMoneroSignTransactionRequest
+import uniffi.quantumlink_mobile.buildWdkMoneroVerifyAddressRequest
+import uniffi.quantumlink_mobile.buildWdkMoneroWalletRemovalResponse
 import uniffi.quantumlink_mobile.buildWdkMoneroWatchCredentialsRequest
 import uniffi.quantumlink_mobile.buildWdkRequestCancelled
 import uniffi.quantumlink_mobile.generateIdentity
@@ -56,17 +61,19 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
     private const val CONNECT_TIMEOUT_MS = 15_000L
     private const val SETUP_TIMEOUT_MS = 15_000L
     private const val SERVICE_DISCOVERY_DELAY_MS = 500L
-    private const val BOND_TIMEOUT_MS = 10_000L
-    private const val BOND_POLL_MS = 250L
     private const val PAIR_TIMEOUT_MS = 20_000L
     private const val UNPAIR_TIMEOUT_MS = 3_000L
     private const val MONERO_REQUEST_TIMEOUT_MS = 180_000L
+    private const val MONERO_KEY_IMAGE_REQUEST_TIMEOUT_MS = 60_000L
     private const val LOG_TAG = "PassportQuantumLink"
+    private val AUTO_RECONNECT_DELAYS_MS =
+      longArrayOf(500L, 1_000L, 2_000L, 5_000L, 10_000L, 30_000L)
   }
 
   private enum class LinkState(val value: String) {
     UNAVAILABLE("unavailable"),
     DISCONNECTED("disconnected"),
+    RECONNECTING("reconnecting"),
     SCANNING("scanning"),
     CONNECTING("connecting"),
     DISCOVERING("discovering"),
@@ -102,6 +109,30 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
   private var pendingPrimeXid: String? = null
   private var identityBytes: ByteArray? = null
   private val pendingMoneroRequests = mutableMapOf<String, PendingMoneroRequest>()
+  private var autoReconnectEnabled = false
+  private var autoReconnectAttempt = 0
+  private var autoReconnectRunnable: Runnable? = null
+  private var bluetoothStateReceiverRegistered = false
+
+  private val bluetoothStateReceiver = object : BroadcastReceiver() {
+    override fun onReceive(receiverContext: Context?, intent: Intent?) {
+      if (intent?.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
+      when (
+        intent.getIntExtra(
+          BluetoothAdapter.EXTRA_STATE,
+          BluetoothAdapter.ERROR
+        )
+      ) {
+        BluetoothAdapter.STATE_TURNING_OFF,
+        BluetoothAdapter.STATE_OFF -> {
+          if (!isBluetoothEnabled()) handleBluetoothDisabled()
+        }
+        BluetoothAdapter.STATE_ON -> {
+          if (isBluetoothEnabled()) handleBluetoothEnabled()
+        }
+      }
+    }
+  }
 
   private data class PendingMoneroRequest(
     val kind: String,
@@ -113,16 +144,28 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
     context = binding.applicationContext
     channel = MethodChannel(binding.binaryMessenger, "foundation.devices/passport_quantumlink")
     channel.setMethodCallHandler(this)
+    registerBluetoothStateReceiver()
+    autoReconnectEnabled = isPaired()
+    if (autoReconnectEnabled) {
+      if (isBluetoothEnabled()) {
+        scheduleAutoReconnect(immediate = true)
+      } else {
+        setState(LinkState.UNAVAILABLE)
+      }
+    }
   }
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+    autoReconnectEnabled = false
+    cancelAutoReconnect()
+    unregisterBluetoothStateReceiver()
     cleanupConnection("Plugin detached", true)
     channel.setMethodCallHandler(null)
   }
 
   override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
     when (call.method) {
-      "isAvailable" -> result.success(bluetoothAdapter()?.isEnabled == true)
+      "isAvailable" -> result.success(isBluetoothEnabled())
       "getStatus" -> result.success(statusMap())
       "getIdentityXid" -> result.success(Base64.encodeToString(identityXid(identity()), Base64.NO_WRAP))
       "getDiagnostics" -> result.success(diagnostics.joinToString("\n"))
@@ -139,11 +182,15 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
         }
       }
       "disconnect" -> {
+        autoReconnectEnabled = false
+        cancelAutoReconnect()
         cleanupConnection("Disconnected", true)
         result.success(null)
       }
       "unpair" -> unpair(result)
       "forget" -> {
+        autoReconnectEnabled = false
+        cancelAutoReconnect()
         clearPairing()
         cleanupConnection("Forgotten on this phone", true)
         result.success(null)
@@ -173,6 +220,41 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
           signMoneroTransaction(requestId, unsignedTxUr, result)
         }
       }
+      "verifyMoneroAddress" -> {
+        val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any?>()
+        val requestId = args["requestId"] as? String
+        val walletAddress = args["walletAddress"] as? String
+        val address = args["address"] as? String
+        val accountIndex = (args["accountIndex"] as? Number)?.toLong()
+        val addressIndex = (args["addressIndex"] as? Number)?.toLong()
+        val validIndexes = accountIndex != null &&
+          addressIndex != null &&
+          accountIndex in 0..UInt.MAX_VALUE.toLong() &&
+          addressIndex in 0..UInt.MAX_VALUE.toLong()
+        if (requestId == null || walletAddress == null || address == null || !validIndexes) {
+          result.error("invalid_request", "Monero address verification request is incomplete", null)
+        } else {
+          verifyMoneroAddress(
+            requestId,
+            walletAddress,
+            accountIndex!!.toUInt(),
+            addressIndex!!.toUInt(),
+            address,
+            result
+          )
+        }
+      }
+      "respondToMoneroWalletRemoval" -> {
+        val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any?>()
+        val requestId = args["requestId"] as? String
+        val walletAddress = args["walletAddress"] as? String
+        val removed = args["removed"] as? Boolean
+        if (requestId == null || walletAddress == null || removed == null) {
+          result.error("invalid_request", "Monero wallet-removal response is incomplete", null)
+        } else {
+          respondToMoneroWalletRemoval(requestId, walletAddress, removed, result)
+        }
+      }
       else -> result.notImplemented()
     }
   }
@@ -194,6 +276,61 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
     return manager?.adapter
   }
 
+  @SuppressLint("MissingPermission")
+  private fun isBluetoothEnabled(): Boolean = try {
+    bluetoothAdapter()?.isEnabled == true
+  } catch (_: SecurityException) {
+    false
+  }
+
+  private fun registerBluetoothStateReceiver() {
+    if (bluetoothStateReceiverRegistered) return
+    val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      context.registerReceiver(
+        bluetoothStateReceiver,
+        filter,
+        Context.RECEIVER_EXPORTED
+      )
+    } else {
+      @Suppress("DEPRECATION")
+      context.registerReceiver(bluetoothStateReceiver, filter)
+    }
+    bluetoothStateReceiverRegistered = true
+  }
+
+  private fun unregisterBluetoothStateReceiver() {
+    if (!bluetoothStateReceiverRegistered) return
+    try {
+      context.unregisterReceiver(bluetoothStateReceiver)
+    } catch (_: IllegalArgumentException) {
+    }
+    bluetoothStateReceiverRegistered = false
+  }
+
+  private fun handleBluetoothDisabled() {
+    trace("adapter_off")
+    cancelAutoReconnect()
+    autoReconnectAttempt = 0
+    val resumeWhenEnabled = autoReconnectEnabled && isPaired()
+    setState(LinkState.UNAVAILABLE)
+    cleanupConnection("Bluetooth is turned off", true)
+    autoReconnectEnabled = resumeWhenEnabled
+  }
+
+  private fun handleBluetoothEnabled() {
+    trace("adapter_on")
+    if (!isPaired()) {
+      setState(LinkState.DISCONNECTED)
+      return
+    }
+    autoReconnectEnabled = true
+    autoReconnectAttempt = 0
+    cancelAutoReconnect()
+    cleanupConnection("Bluetooth was restored", false)
+    scheduleAutoReconnect(immediate = true)
+  }
+
   private fun isPaired(): Boolean = publicPrefs().contains(KEY_PRIME_XID)
 
   private fun isConnected(): Boolean =
@@ -201,7 +338,7 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
       (state == LinkState.CONNECTED || state == LinkState.PAIRED)
 
   private fun statusMap(): Map<String, Any?> {
-    val available = bluetoothAdapter() != null
+    val available = isBluetoothEnabled()
     return mapOf(
       "available" to available,
       "paired" to isPaired(),
@@ -213,8 +350,14 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
   }
 
   private fun setState(next: LinkState) {
+    if (state == next) return
     state = next
     trace("state", next.value)
+    mainHandler.post {
+      if (::channel.isInitialized) {
+        channel.invokeMethod("connectionStateChanged", statusMap())
+      }
+    }
   }
 
   @Synchronized
@@ -233,13 +376,21 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
     if (address == null) {
       result.error("not_paired", "No paired Passport Prime is stored", null)
     } else {
+      autoReconnectAttempt = 0
       connect(address, result)
     }
   }
 
   @SuppressLint("MissingPermission")
-  private fun connect(deviceAddress: String, result: MethodChannel.Result) {
+  private fun connect(
+    deviceAddress: String,
+    result: MethodChannel.Result,
+    automatic: Boolean = false
+  ) {
     try {
+      autoReconnectEnabled = true
+      cancelAutoReconnect()
+      if (!automatic) autoReconnectAttempt = 0
       val normalizedAddress = deviceAddress.uppercase()
       if (isConnected() && targetAddress?.equals(normalizedAddress, ignoreCase = true) == true) {
         trace("connect_ready", normalizedAddress)
@@ -345,13 +496,17 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
   @SuppressLint("MissingPermission")
   private fun pair(primeXidBase64: String, phoneName: String, result: MethodChannel.Result) {
     try {
+      autoReconnectEnabled = true
       if (!isConnected()) {
         result.error("not_connected", "Connect to Passport Prime before pairing", null)
         return
       }
       check(pairResult == null) { "A Passport Prime pairing request is already pending" }
       val primeXid = Base64.decode(primeXidBase64, Base64.NO_WRAP)
-      requireNotNull(session) { "QuantumLink session is unavailable" }.setExpectedPeer(primeXid)
+      // Notifications received while connecting may belong to a peer that
+      // Prime retained from an older pairing. Start the authenticated pairing
+      // exchange with a clean decoder and the scanned Prime identity.
+      session = QlSession(identity()).also { it.setExpectedPeer(primeXid) }
       pendingPrimeXid = primeXidBase64
       pairResult = result
       trace("pair_start", "xid_bytes=${primeXid.size}")
@@ -478,6 +633,51 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
     }
   }
 
+  private fun verifyMoneroAddress(
+    requestId: String,
+    walletAddress: String,
+    accountIndex: UInt,
+    addressIndex: UInt,
+    address: String,
+    result: MethodChannel.Result
+  ) {
+    submitMoneroRequest(requestId, "address_verification", "monero_address_verification", result) { primeXid, requestBytes ->
+      buildWdkMoneroVerifyAddressRequest(
+        identity(),
+        primeXid,
+        requestBytes,
+        walletAddress,
+        accountIndex,
+        addressIndex,
+        address
+      )
+    }
+  }
+
+  private fun respondToMoneroWalletRemoval(
+    requestId: String,
+    walletAddress: String,
+    removed: Boolean,
+    result: MethodChannel.Result
+  ) {
+    withPairedConnection(result, "monero_wallet_removal_response") { primeXid ->
+      try {
+        enqueue(
+          buildWdkMoneroWalletRemovalResponse(
+            identity(),
+            primeXid,
+            requestIdBytes(requestId),
+            walletAddress,
+            removed
+          )
+        )
+        result.success(null)
+      } catch (error: Exception) {
+        result.error("monero_wallet_removal_response", error.message, null)
+      }
+    }
+  }
+
   private fun submitMoneroRequest(
     requestId: String,
     kind: String,
@@ -558,7 +758,10 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
       pending.result.error("request_timeout", "Passport Prime did not answer in time", null)
     }
     pendingMoneroRequests[normalized] = PendingMoneroRequest(kind, result, timeout)
-    mainHandler.postDelayed(timeout, MONERO_REQUEST_TIMEOUT_MS)
+    val timeoutMs =
+      if (kind == "key_image_sync") MONERO_KEY_IMAGE_REQUEST_TIMEOUT_MS
+      else MONERO_REQUEST_TIMEOUT_MS
+    mainHandler.postDelayed(timeout, timeoutMs)
     trace("monero_tx", "kind=$kind request=$normalized")
     return normalized
   }
@@ -693,6 +896,7 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
         }
         failAll("ble_disconnected", "Passport Prime disconnected")
         cleanupConnection("Passport Prime disconnected", false)
+        scheduleAutoReconnect()
       }
     }
 
@@ -751,8 +955,8 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
         return
       }
       notificationsReady = true
-      trace("notifications_enabled", "bond=${connection.device.bondState}")
-      ensureBonded(connection)
+      trace("notifications_enabled")
+      finishConnectionSetup(connection, connectionGeneration)
     }
 
     override fun onCharacteristicWrite(
@@ -807,57 +1011,65 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
     }, delays[attempt])
   }
 
-  @SuppressLint("MissingPermission")
-  private fun ensureBonded(connection: BluetoothGatt) {
-    val generation = connectionGeneration
-    when (connection.device.bondState) {
-      BluetoothDevice.BOND_BONDED -> finishConnectionSetup(connection, generation)
-      BluetoothDevice.BOND_BONDING -> {
-        trace("bond_wait")
-        pollBond(connection, generation, SystemClock.elapsedRealtime() + BOND_TIMEOUT_MS)
-      }
-      else -> {
-        trace("bond_start")
-        if (!connection.device.createBond()) {
-          failConnect("Could not start secure Bluetooth bonding with Passport Prime")
-          return
-        }
-        pollBond(connection, generation, SystemClock.elapsedRealtime() + BOND_TIMEOUT_MS)
-      }
-    }
-  }
-
-  @SuppressLint("MissingPermission")
-  private fun pollBond(connection: BluetoothGatt, generation: Int, deadline: Long) {
-    mainHandler.postDelayed({
-      if (generation != connectionGeneration || gatt !== connection) return@postDelayed
-      when (connection.device.bondState) {
-        BluetoothDevice.BOND_BONDED -> finishConnectionSetup(connection, generation)
-        BluetoothDevice.BOND_NONE -> {
-          if (SystemClock.elapsedRealtime() >= deadline) {
-            trace("bond_timeout", "state=none")
-            failConnect("Secure Bluetooth bonding with Passport Prime timed out")
-          } else {
-            pollBond(connection, generation, deadline)
-          }
-        }
-        else -> {
-          if (SystemClock.elapsedRealtime() >= deadline) {
-            trace("bond_timeout")
-            failConnect("Secure Bluetooth bonding with Passport Prime timed out")
-          } else {
-            pollBond(connection, generation, deadline)
-          }
-        }
-      }
-    }, BOND_POLL_MS)
-  }
-
   private fun finishConnectionSetup(connection: BluetoothGatt, generation: Int) {
     if (generation != connectionGeneration || gatt !== connection || !notificationsReady) return
-    trace("ready", "bonded=true")
+    trace("ready", "notifications=true")
+    autoReconnectAttempt = 0
+    cancelAutoReconnect()
     setState(if (isPaired()) LinkState.PAIRED else LinkState.CONNECTED)
     completeConnectSuccess()
+  }
+
+  private fun cancelAutoReconnect() {
+    autoReconnectRunnable?.let(mainHandler::removeCallbacks)
+    autoReconnectRunnable = null
+  }
+
+  private fun scheduleAutoReconnect(immediate: Boolean = false) {
+    if (
+      !autoReconnectEnabled ||
+      !isPaired() ||
+      isConnected() ||
+      connectResult != null ||
+      autoReconnectRunnable != null
+    ) {
+      return
+    }
+    if (!isBluetoothEnabled()) {
+      setState(LinkState.UNAVAILABLE)
+      return
+    }
+    val address = publicPrefs().getString(KEY_PRIME_MAC, null) ?: return
+    val delayIndex = autoReconnectAttempt.coerceAtMost(AUTO_RECONNECT_DELAYS_MS.lastIndex)
+    val delay = if (immediate) 0L else AUTO_RECONNECT_DELAYS_MS[delayIndex]
+    autoReconnectAttempt += 1
+    setState(LinkState.RECONNECTING)
+    trace("reconnect_scheduled", "attempt=$autoReconnectAttempt delay=$delay")
+    val retry = Runnable {
+      autoReconnectRunnable = null
+      if (!autoReconnectEnabled || !isPaired() || isConnected() || connectResult != null) {
+        return@Runnable
+      }
+      trace("reconnect_start", "attempt=$autoReconnectAttempt")
+      connect(address, backgroundReconnectResult(), automatic = true)
+    }
+    autoReconnectRunnable = retry
+    mainHandler.postDelayed(retry, delay)
+  }
+
+  private fun backgroundReconnectResult() = object : MethodChannel.Result {
+    override fun success(value: Any?) {
+      trace("reconnect_complete")
+    }
+
+    override fun error(code: String, message: String?, details: Any?) {
+      trace("reconnect_retry", "$code ${message ?: ""}".trim())
+      scheduleAutoReconnect()
+    }
+
+    override fun notImplemented() {
+      scheduleAutoReconnect()
+    }
   }
 
   private fun handleNotification(frame: ByteArray) {
@@ -920,9 +1132,35 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
             mapOf(
               "watchKey" to message.watchKey,
               "address" to message.address,
+              "walletName" to message.walletName,
               "restoreHeight" to message.restoreHeight?.toLong()
             )
           )
+        }
+
+        "WdkMoneroWalletMetadata" -> {
+          mainHandler.post {
+            channel.invokeMethod(
+              "walletNameChanged",
+              mapOf(
+                "walletAddress" to message.address,
+                "walletName" to message.walletName
+              )
+            )
+          }
+        }
+
+        "WdkMoneroWalletRemovalRequest" -> {
+          mainHandler.post {
+            channel.invokeMethod(
+              "walletRemovalRequested",
+              mapOf(
+                "requestId" to bytesToHex(message.requestId),
+                "walletAddress" to message.address,
+                "walletName" to message.walletName
+              )
+            )
+          }
         }
 
         "WdkMoneroKeyImageSyncResponse" -> {
@@ -940,6 +1178,19 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
             null,
             null,
             message.signedTransactionUr
+          )
+        }
+
+        "WdkMoneroVerifyAddressResponse" -> {
+          completeMoneroRequest(
+            bytesToHex(message.requestId),
+            null,
+            null,
+            mapOf(
+              "address" to message.address,
+              "accountIndex" to message.accountIndex.toLong(),
+              "addressIndex" to message.addressIndex.toLong()
+            )
           )
         }
 
@@ -962,14 +1213,40 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
         }
       }
     } catch (error: Exception) {
-      trace("rx_error", error.message ?: error.javaClass.simpleName)
-      failAll("invalid_message", "Invalid QuantumLink response")
+      val detail = error.message ?: error.javaClass.simpleName
+      trace("rx_error", detail)
+      val pairingPeer = pendingPrimeXid
+      if (pairingPeer != null && pairResult != null) {
+        // BLE may deliver the tail of a message from Prime's previous peer
+        // after the phone has scanned a fresh identity. Do not abort the new
+        // pairing for that stale fragment: reset the decoder and let the
+        // scheduled authenticated pairing retries continue.
+        trace("rx_ignored_during_pair", detail)
+        session = QlSession(identity()).also {
+          it.setExpectedPeer(Base64.decode(pairingPeer, Base64.NO_WRAP))
+        }
+        return
+      }
+      if (
+        pendingPrimeXid == null &&
+        pairResult == null &&
+        !isPaired() &&
+        pendingMoneroRequests.isEmpty()
+      ) {
+        // A freshly reset phone can briefly receive a heartbeat encrypted for
+        // Prime's previous peer. It is not part of this pairing attempt.
+        trace("rx_ignored_pre_pair", detail)
+        session = QlSession(identity())
+        return
+      }
+      failAll("invalid_message", "Invalid QuantumLink response: $detail")
     }
   }
 
   private fun failConnect(reason: String) {
     failConnectResults("ble_connect", reason)
     cleanupConnection(reason, false)
+    scheduleAutoReconnect()
   }
 
   private fun failAll(code: String, message: String) {
@@ -1010,6 +1287,9 @@ class PassportQuantumLinkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler
   }
 
   private fun clearPairing() {
+    autoReconnectEnabled = false
+    autoReconnectAttempt = 0
+    cancelAutoReconnect()
     publicPrefs().edit()
       .remove(KEY_PRIME_XID)
       .remove(KEY_PRIME_MAC)

@@ -21,6 +21,7 @@ import 'package:cake_wallet/src/widgets/bottom_sheet/base_bottom_sheet_widget.da
 import 'package:cake_wallet/src/widgets/bottom_sheet/confirm_sending_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/info_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/keyboard_done_button.dart';
+import 'package:cake_wallet/src/widgets/passport_prime_sync_progress.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/src/widgets/scrollable_with_bottom_section.dart';
 import 'package:cake_wallet/src/widgets/simple_checkbox.dart';
@@ -454,6 +455,7 @@ class SendPage extends BasePage {
 
                                       if (sendViewModel.wallet.type == WalletType.monero) {
                                         var amount = Money.zero(sendViewModel.wallet.currency);
+                                        var passportPrimeReady = true;
                                         for (var item in sendViewModel.outputs) {
                                           amount += item.cryptoAmountMoney;
                                         }
@@ -464,17 +466,38 @@ class SendPage extends BasePage {
                                             await monero!.syncTrezor(sendViewModel.wallet);
                                           } else if (sendViewModel.wallet.hardwareWalletType ==
                                               HardwareWalletType.passportPrime) {
-                                            await monero!.syncPassportPrime(sendViewModel.wallet);
+                                            if (!context.mounted) {
+                                              return;
+                                            }
+                                            final syncResult =
+                                                await runWithPassportPrimeSyncProgress(
+                                              context,
+                                              () => monero!.syncPassportPrime(
+                                                sendViewModel.wallet,
+                                                amount,
+                                              ),
+                                            );
+                                            if (syncResult == null) {
+                                              return;
+                                            }
+                                            passportPrimeReady = syncResult;
                                           } else {
                                             await Navigator.of(context).pushNamed(
                                                 Routes.urqrAnimatedPage,
                                                 arguments:
                                                     monero!.exportOutputsUR(sendViewModel.wallet));
                                             await Future.delayed(Duration(
-                                                seconds: 1)); // wait for monero to refresh the state
+                                                seconds:
+                                                    1)); // wait for monero to refresh the state
                                           }
                                         }
-                                        if (monero!
+                                        if (sendViewModel.wallet.hardwareWalletType ==
+                                            HardwareWalletType.passportPrime) {
+                                          if (!passportPrimeReady) {
+                                            await showPassportPrimeSyncIncompleteAlert(context);
+                                            return;
+                                          }
+                                        } else if (monero!
                                             .needExportOutputs(sendViewModel.wallet, amount)) {
                                           return;
                                         }
@@ -811,6 +834,18 @@ class SendPage extends BasePage {
         builder: (context) => AlertWithOneAction(
           alertTitle: S.of(context).error,
           alertContent: 'Please, check receiver forms',
+          buttonText: S.of(context).ok,
+          buttonAction: () => Navigator.of(context).pop(),
+        ),
+      );
+
+  Future<void> showPassportPrimeSyncIncompleteAlert(BuildContext context) => showPopUp<void>(
+        context: context,
+        builder: (context) => AlertWithOneAction(
+          alertTitle: 'Wallet still syncing',
+          alertContent: 'Passport returned the latest spent-output data, but Cake Wallet still '
+              'cannot cover this amount with spendable outputs. Wait for wallet synchronization '
+              'to finish, then try again.',
           buttonText: S.of(context).ok,
           buttonAction: () => Navigator.of(context).pop(),
         ),

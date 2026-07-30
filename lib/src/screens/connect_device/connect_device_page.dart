@@ -3,7 +3,6 @@ import "dart:io";
 
 import "package:cake_wallet/entities/hardware_wallet/hardware_wallet_device.dart";
 import "package:cake_wallet/generated/i18n.dart";
-import "package:cake_wallet/main.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/screens/base_page.dart";
@@ -176,7 +175,18 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
       if (widget.hardwareWalletVM.isBleEnabled) {
         _bleRefresh = widget.hardwareWalletVM.scanForBleDevices().listen(
               (device) => setState(() {
-                bleDevices.add(device);
+                final existing = device is PassportPrimeHardwareWalletDevice
+                    ? bleDevices.indexWhere(
+                        (item) =>
+                            item is PassportPrimeHardwareWalletDevice &&
+                            item.address == device.address,
+                      )
+                    : -1;
+                if (existing == -1) {
+                  bleDevices.add(device);
+                } else {
+                  bleDevices[existing] = device;
+                }
                 if (longWait) {
                   longWait = false;
                 }
@@ -203,8 +213,8 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
       _isConnectPressed = false;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (isConnected) {
-          widget.onConnectDevice(navigatorKey.currentContext!, widget.hardwareWalletVM);
+        if (isConnected && mounted) {
+          widget.onConnectDevice(context, widget.hardwareWalletVM);
         }
       });
     } catch (_) {
@@ -237,7 +247,7 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
       case HardwareWalletDeviceType.trezorSafe7:
         return "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg";
       case HardwareWalletDeviceType.passportPrime:
-        return "assets/images/hardware_wallet/foundation_man.svg";
+        return "assets/images/hardware_wallet/foundation.svg";
 
       default:
         return "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg";
@@ -331,10 +341,15 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
                                               imageUrl: _getDeviceTileLeading(item.type),
                                               width: 24,
                                               height: 24,
-                                              colorFilter: ColorFilter.mode(
-                                                Theme.of(context).colorScheme.onSurfaceVariant,
-                                                BlendMode.srcIn,
-                                              ),
+                                              colorFilter: item.type ==
+                                                      HardwareWalletDeviceType.passportPrime
+                                                  ? null
+                                                  : ColorFilter.mode(
+                                                      Theme.of(context)
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                      BlendMode.srcIn,
+                                                    ),
                                             );
                                           },
                                         ),
@@ -416,7 +431,9 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
                         imageUrl: "assets/images/hardware_wallet/foundation_man.svg",
                       ),
                       Text(
-                        "Pair or reconnect Passport Prime over QuantumLink.",
+                        allDevices.isEmpty
+                            ? "Pair Passport Prime once over QuantumLink."
+                            : "Use the saved QuantumLink connection to add another Prime wallet.",
                         style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         textAlign: TextAlign.center,
                       ),
@@ -463,10 +480,15 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
                                               imageUrl: _getDeviceTileLeading(item.type),
                                               width: 24,
                                               height: 24,
-                                              colorFilter: ColorFilter.mode(
-                                                Theme.of(context).colorScheme.onSurfaceVariant,
-                                                BlendMode.srcIn,
-                                              ),
+                                              colorFilter: item.type ==
+                                                      HardwareWalletDeviceType.passportPrime
+                                                  ? null
+                                                  : ColorFilter.mode(
+                                                      Theme.of(context)
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                      BlendMode.srcIn,
+                                                    ),
                                             ),
                                             Text(item.name),
                                           ],
@@ -504,29 +526,36 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
                   ),
                 ),
               ),
-              NewPrimaryButton(
-                text: allDevices.isEmpty ? "Scan Passport Prime QR" : "Reconnect Passport Prime",
-                color: Theme.of(context).colorScheme.primary,
-                textColor: Theme.of(context).colorScheme.onPrimary,
-                isLoading: _isPairingPassport,
-                onPressed: allDevices.isEmpty
-                    ? () => _pairPassportPrime(passportVM)
-                    : () => _connectToDevice(allDevices.first),
-              ),
-              const SizedBox(height: 12),
-              if (allDevices.isNotEmpty) ...[
+              if (allDevices.isEmpty) ...[
                 NewPrimaryButton(
-                  text: "Pair another Passport",
-                  color: Theme.of(context).colorScheme.surfaceContainer,
-                  textColor: Theme.of(context).colorScheme.primary,
+                  text: "Pair Passport Prime",
+                  color: Theme.of(context).colorScheme.primary,
+                  textColor: Theme.of(context).colorScheme.onPrimary,
                   isLoading: _isPairingPassport,
                   onPressed: () => _pairPassportPrime(passportVM),
                 ),
                 const SizedBox(height: 12),
               ],
-              if (passportVM.isConnected(widget.walletType)) ...[
+              if (allDevices.isNotEmpty) ...[
                 NewPrimaryButton(
-                  text: "Disconnect",
+                  text: "Add wallet from Passport",
+                  color: Theme.of(context).colorScheme.primary,
+                  textColor: Theme.of(context).colorScheme.onPrimary,
+                  onPressed: () => _connectToDevice(allDevices.first),
+                ),
+                const SizedBox(height: 12),
+                NewPrimaryButton(
+                  text: "Pair a different Passport",
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  textColor: Theme.of(context).colorScheme.primary,
+                  isLoading: _isPairingPassport,
+                  onPressed: () => _pairPassportPrime(passportVM, replaceExisting: true),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (allDevices.isNotEmpty || passportVM.isConnected(widget.walletType)) ...[
+                NewPrimaryButton(
+                  text: "Forget saved Passport",
                   color: Theme.of(context).colorScheme.surfaceContainer,
                   textColor: Theme.of(context).colorScheme.primary,
                   onPressed: () => _disconnectPassportPrime(passportVM),
@@ -544,7 +573,10 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
         ),
       );
 
-  Future<void> _pairPassportPrime(PassportPrimeViewModel passportVM) async {
+  Future<void> _pairPassportPrime(
+    PassportPrimeViewModel passportVM, {
+    bool replaceExisting = false,
+  }) async {
     if (_isPairingPassport) {
       return;
     }
@@ -555,9 +587,13 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
     });
 
     try {
-      final paired = await passportVM.pairFromQr(context, widget.walletType);
-      if (paired) {
-        widget.onConnectDevice(navigatorKey.currentContext!, passportVM);
+      final paired = await passportVM.pairFromQr(
+        context,
+        widget.walletType,
+        replaceExisting: replaceExisting,
+      );
+      if (paired && mounted) {
+        widget.onConnectDevice(context, passportVM);
       }
     } catch (error) {
       setState(() => _passportError = error.toString());
@@ -571,9 +607,9 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
   Future<void> _disconnectPassportPrime(PassportPrimeViewModel passportVM) async {
     setState(() => _passportError = null);
     try {
-      await passportVM.disconnect();
+      await passportVM.forgetPairing();
       if (mounted) {
-        setState(() {});
+        setState(() => bleDevices = []);
       }
     } catch (error) {
       if (mounted) {

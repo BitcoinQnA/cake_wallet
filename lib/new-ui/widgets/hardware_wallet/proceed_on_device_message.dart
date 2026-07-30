@@ -26,7 +26,12 @@ class HardwareWalletProceedOnDeviceMessage extends StatelessWidget {
               imageUrl: hardwareWalletIcon!,
               width: 36,
               height: 36,
-              colorFilter: ColorFilter.mode(Theme.of(context).colorScheme.primary, BlendMode.srcIn),
+              colorFilter: hardwareWalletType == HardwareWalletType.passportPrime
+                  ? null
+                  : ColorFilter.mode(
+                      Theme.of(context).colorScheme.primary,
+                      BlendMode.srcIn,
+                    ),
             ),
           Text(
             S.of(context).proceed_on_device,
@@ -50,7 +55,7 @@ class HardwareWalletProceedOnDeviceMessage extends StatelessWidget {
       case HardwareWalletType.trezor:
         return "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg";
       case HardwareWalletType.passportPrime:
-        return "assets/images/hardware_wallet/foundation_man.svg";
+        return "assets/images/hardware_wallet/foundation.svg";
       case HardwareWalletType.cupcake:
         return "assets/images/cupcake.svg";
       case HardwareWalletType.coldcard:

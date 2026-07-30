@@ -193,7 +193,7 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<HardwareWalletProce
       case HardwareWalletType.trezor:
         return "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg";
       case HardwareWalletType.passportPrime:
-        return "assets/images/hardware_wallet/foundation_man.svg";
+        return "assets/images/hardware_wallet/foundation.svg";
       case HardwareWalletType.cupcake:
         return "assets/images/cupcake.svg";
       case HardwareWalletType.coldcard:
@@ -285,10 +285,12 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<HardwareWalletProce
             height: _isAwaitingPin ? 40 : 100,
             child: CakeImageWidget(
               imageUrl: hardwareWalletIcon,
-              colorFilter: ColorFilter.mode(
-                Theme.of(context).colorScheme.onSurfaceVariant,
-                BlendMode.srcIn,
-              ),
+              colorFilter: widget.hardwareWalletType == HardwareWalletType.passportPrime
+                  ? null
+                  : ColorFilter.mode(
+                      Theme.of(context).colorScheme.onSurfaceVariant,
+                      BlendMode.srcIn,
+                    ),
             ),
           ),
           AnimatedSwitcher(

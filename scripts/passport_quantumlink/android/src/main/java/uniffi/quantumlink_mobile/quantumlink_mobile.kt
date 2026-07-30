@@ -750,6 +750,10 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -762,58 +766,62 @@ internal interface UniffiLib : Library {
                 uniffiCheckApiChecksums(lib)
                 }
         }
-        
+
         // The Cleaner for the whole library
         internal val CLEANER: UniffiCleaner by lazy {
             UniffiCleaner.create()
         }
     }
 
-    fun uniffi_quantumlink_mobile_fn_clone_qlsession(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_clone_qlsession(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
-    fun uniffi_quantumlink_mobile_fn_free_qlsession(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_free_qlsession(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
-    fun uniffi_quantumlink_mobile_fn_constructor_qlsession_new(`identity`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_constructor_qlsession_new(`identity`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
-    fun uniffi_quantumlink_mobile_fn_method_qlsession_feed(`ptr`: Pointer,`frame`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_method_qlsession_feed(`ptr`: Pointer,`frame`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_method_qlsession_set_expected_peer(`ptr`: Pointer,`primeXid`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_method_qlsession_set_expected_peer(`ptr`: Pointer,`primeXid`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
-    fun uniffi_quantumlink_mobile_fn_func_build_heartbeat_response(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_heartbeat_response(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_pairing_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`deviceName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_pairing_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`deviceName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_unpairing_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_unpairing_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_unpairing_response(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`success`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_unpairing_response(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`success`: Byte,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_wdk_btc_account_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`derivationPath`: RustBuffer.ByValue,`network`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_wdk_btc_account_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`derivationPath`: RustBuffer.ByValue,`network`: Byte,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_wdk_btc_sign_psbt_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`derivationPath`: RustBuffer.ByValue,`network`: Byte,`psbt`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_wdk_btc_sign_psbt_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`derivationPath`: RustBuffer.ByValue,`network`: Byte,`psbt`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_wdk_evm_account_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`derivationPath`: RustBuffer.ByValue,`chainId`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_wdk_evm_account_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`derivationPath`: RustBuffer.ByValue,`chainId`: Int,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_wdk_evm_sign_transaction_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`derivationPath`: RustBuffer.ByValue,`chainId`: Int,`nonce`: Long,`from`: RustBuffer.ByValue,`to`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,`value`: RustBuffer.ByValue,`gasLimit`: RustBuffer.ByValue,`maxFeePerGas`: RustBuffer.ByValue,`maxPriorityFeePerGas`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_wdk_evm_sign_transaction_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`derivationPath`: RustBuffer.ByValue,`chainId`: Int,`nonce`: Long,`from`: RustBuffer.ByValue,`to`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,`value`: RustBuffer.ByValue,`gasLimit`: RustBuffer.ByValue,`maxFeePerGas`: RustBuffer.ByValue,`maxPriorityFeePerGas`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_wdk_monero_key_image_sync_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`outputsUr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_wdk_monero_key_image_sync_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`outputsUr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_wdk_monero_sign_transaction_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`unsignedTxUr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_wdk_monero_sign_transaction_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`unsignedTxUr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_wdk_monero_watch_credentials_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_wdk_monero_verify_address_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`walletAddress`: RustBuffer.ByValue,`accountIndex`: Int,`addressIndex`: Int,`address`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_build_wdk_request_cancelled(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_wdk_monero_wallet_removal_response(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,`walletAddress`: RustBuffer.ByValue,`removed`: Byte,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_generate_identity(uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_wdk_monero_watch_credentials_request(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_quantumlink_mobile_fn_func_identity_xid(`identity`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_build_wdk_request_cancelled(`identity`: RustBuffer.ByValue,`primeXid`: RustBuffer.ByValue,`requestId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun ffi_quantumlink_mobile_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_generate_identity(uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun ffi_quantumlink_mobile_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_quantumlink_mobile_fn_func_identity_xid(`identity`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun ffi_quantumlink_mobile_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    fun ffi_quantumlink_mobile_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    fun ffi_quantumlink_mobile_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
-    fun ffi_quantumlink_mobile_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
     fun ffi_quantumlink_mobile_rust_future_poll_u8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -821,7 +829,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_u8(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
     fun ffi_quantumlink_mobile_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -829,7 +837,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_i8(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
     fun ffi_quantumlink_mobile_rust_future_poll_u16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -837,7 +845,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_u16(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Short
     fun ffi_quantumlink_mobile_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -845,7 +853,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_i16(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Short
     fun ffi_quantumlink_mobile_rust_future_poll_u32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -853,7 +861,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_u32(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Int
     fun ffi_quantumlink_mobile_rust_future_poll_i32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -861,7 +869,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_i32(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Int
     fun ffi_quantumlink_mobile_rust_future_poll_u64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -869,7 +877,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_u64(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Long
     fun ffi_quantumlink_mobile_rust_future_poll_i64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -877,7 +885,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_i64(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Long
     fun ffi_quantumlink_mobile_rust_future_poll_f32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -885,7 +893,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_f32(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Float
     fun ffi_quantumlink_mobile_rust_future_poll_f64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -893,7 +901,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_f64(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Double
     fun ffi_quantumlink_mobile_rust_future_poll_pointer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -901,7 +909,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_pointer(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_pointer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_pointer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
     fun ffi_quantumlink_mobile_rust_future_poll_rust_buffer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -909,7 +917,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_rust_buffer(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
     fun ffi_quantumlink_mobile_rust_future_poll_void(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -917,7 +925,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_quantumlink_mobile_rust_future_free_void(`handle`: Long,
     ): Unit
-    fun ffi_quantumlink_mobile_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_quantumlink_mobile_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
     fun uniffi_quantumlink_mobile_checksum_func_build_heartbeat_response(
     ): Short
@@ -939,6 +947,10 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_quantumlink_mobile_checksum_func_build_wdk_monero_sign_transaction_request(
     ): Short
+    fun uniffi_quantumlink_mobile_checksum_func_build_wdk_monero_verify_address_request(
+    ): Short
+    fun uniffi_quantumlink_mobile_checksum_func_build_wdk_monero_wallet_removal_response(
+    ): Short
     fun uniffi_quantumlink_mobile_checksum_func_build_wdk_monero_watch_credentials_request(
     ): Short
     fun uniffi_quantumlink_mobile_checksum_func_build_wdk_request_cancelled(
@@ -955,7 +967,7 @@ internal interface UniffiLib : Library {
     ): Short
     fun ffi_quantumlink_mobile_uniffi_contract_version(
     ): Int
-    
+
 }
 
 private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
@@ -998,6 +1010,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_quantumlink_mobile_checksum_func_build_wdk_monero_sign_transaction_request() != 7456.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_quantumlink_mobile_checksum_func_build_wdk_monero_verify_address_request() != 16178.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_quantumlink_mobile_checksum_func_build_wdk_monero_wallet_removal_response() != 57396.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_quantumlink_mobile_checksum_func_build_wdk_monero_watch_credentials_request() != 10910.toShort()) {
@@ -1061,7 +1079,7 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
         }
     }
 
-/** 
+/**
  * Used to instantiate an interface without an actual pointer, for fakes in tests, mostly.
  *
  * @suppress
@@ -1402,13 +1420,13 @@ private class AndroidSystemCleanable(
  * Stateful BTP decoder and GSTP replay-protected unsealer.
  */
 public interface QlSessionInterface {
-    
+
     /**
      * Feed one BLE notification. Returns a message only after complete,
      * authenticated reassembly.
      */
     fun `feed`(`frame`: kotlin.ByteArray): DecodedMessage?
-    
+
     /**
      * Pin the peer identity scanned from Passport before accepting messages.
      *
@@ -1417,7 +1435,7 @@ public interface QlSessionInterface {
      * user and prevents another valid QuantumLink identity from responding.
      */
     fun `setExpectedPeer`(`primeXid`: kotlin.ByteArray)
-    
+
     companion object
 }
 
@@ -1512,7 +1530,7 @@ open class QlSession: Disposable, AutoCloseable, QlSessionInterface {
         }
     }
 
-    
+
     /**
      * Feed one BLE notification. Returns a message only after complete,
      * authenticated reassembly.
@@ -1527,9 +1545,9 @@ open class QlSession: Disposable, AutoCloseable, QlSessionInterface {
     }
     )
     }
-    
 
-    
+
+
     /**
      * Pin the peer identity scanned from Passport before accepting messages.
      *
@@ -1538,22 +1556,22 @@ open class QlSession: Disposable, AutoCloseable, QlSessionInterface {
      * user and prevents another valid QuantumLink identity from responding.
      */
     @Throws(QlException::class)override fun `setExpectedPeer`(`primeXid`: kotlin.ByteArray)
-        = 
+        =
     callWithPointer {
     uniffiRustCallWithError(QlException) { _status ->
     UniffiLib.INSTANCE.uniffi_quantumlink_mobile_fn_method_qlsession_set_expected_peer(
         it, FfiConverterByteArray.lower(`primeXid`),_status)
 }
     }
-    
-    
 
-    
 
-    
-    
+
+
+
+
+
     companion object
-    
+
 }
 
 /**
@@ -1590,21 +1608,24 @@ public object FfiConverterTypeQlSession: FfiConverter<QlSession, Pointer> {
  * A reassembled, authenticated message from Passport Prime.
  */
 data class DecodedMessage (
-    var `kind`: kotlin.String, 
-    var `deviceName`: kotlin.String, 
-    var `requestId`: kotlin.ByteArray, 
-    var `derivationPath`: kotlin.String, 
-    var `address`: kotlin.String, 
-    var `watchKey`: kotlin.String, 
-    var `restoreHeight`: kotlin.ULong?, 
-    var `publicKey`: kotlin.ByteArray, 
-    var `signedTransaction`: kotlin.ByteArray, 
-    var `keyImagesUr`: kotlin.String, 
-    var `signedTransactionUr`: kotlin.String, 
-    var `reasonCode`: kotlin.UByte, 
+    var `kind`: kotlin.String,
+    var `deviceName`: kotlin.String,
+    var `requestId`: kotlin.ByteArray,
+    var `derivationPath`: kotlin.String,
+    var `address`: kotlin.String,
+    var `watchKey`: kotlin.String,
+    var `walletName`: kotlin.String,
+    var `restoreHeight`: kotlin.ULong?,
+    var `publicKey`: kotlin.ByteArray,
+    var `signedTransaction`: kotlin.ByteArray,
+    var `keyImagesUr`: kotlin.String,
+    var `signedTransactionUr`: kotlin.String,
+    var `accountIndex`: kotlin.UInt,
+    var `addressIndex`: kotlin.UInt,
+    var `reasonCode`: kotlin.UByte,
     var `message`: kotlin.String
 ) {
-    
+
     companion object
 }
 
@@ -1620,11 +1641,14 @@ public object FfiConverterTypeDecodedMessage: FfiConverterRustBuffer<DecodedMess
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
             FfiConverterOptionalULong.read(buf),
             FfiConverterByteArray.read(buf),
             FfiConverterByteArray.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterString.read(buf),
         )
@@ -1637,11 +1661,14 @@ public object FfiConverterTypeDecodedMessage: FfiConverterRustBuffer<DecodedMess
             FfiConverterString.allocationSize(value.`derivationPath`) +
             FfiConverterString.allocationSize(value.`address`) +
             FfiConverterString.allocationSize(value.`watchKey`) +
+            FfiConverterString.allocationSize(value.`walletName`) +
             FfiConverterOptionalULong.allocationSize(value.`restoreHeight`) +
             FfiConverterByteArray.allocationSize(value.`publicKey`) +
             FfiConverterByteArray.allocationSize(value.`signedTransaction`) +
             FfiConverterString.allocationSize(value.`keyImagesUr`) +
             FfiConverterString.allocationSize(value.`signedTransactionUr`) +
+            FfiConverterUInt.allocationSize(value.`accountIndex`) +
+            FfiConverterUInt.allocationSize(value.`addressIndex`) +
             FfiConverterUByte.allocationSize(value.`reasonCode`) +
             FfiConverterString.allocationSize(value.`message`)
     )
@@ -1653,11 +1680,14 @@ public object FfiConverterTypeDecodedMessage: FfiConverterRustBuffer<DecodedMess
             FfiConverterString.write(value.`derivationPath`, buf)
             FfiConverterString.write(value.`address`, buf)
             FfiConverterString.write(value.`watchKey`, buf)
+            FfiConverterString.write(value.`walletName`, buf)
             FfiConverterOptionalULong.write(value.`restoreHeight`, buf)
             FfiConverterByteArray.write(value.`publicKey`, buf)
             FfiConverterByteArray.write(value.`signedTransaction`, buf)
             FfiConverterString.write(value.`keyImagesUr`, buf)
             FfiConverterString.write(value.`signedTransactionUr`, buf)
+            FfiConverterUInt.write(value.`accountIndex`, buf)
+            FfiConverterUInt.write(value.`addressIndex`, buf)
             FfiConverterUByte.write(value.`reasonCode`, buf)
             FfiConverterString.write(value.`message`, buf)
     }
@@ -1668,21 +1698,21 @@ public object FfiConverterTypeDecodedMessage: FfiConverterRustBuffer<DecodedMess
 
 
 sealed class QlException: kotlin.Exception() {
-    
+
     class Failed(
-        
+
         val v1: kotlin.String
         ) : QlException() {
         override val message
             get() = "v1=${ v1 }"
     }
-    
+
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<QlException> {
         override fun lift(error_buf: RustBuffer.ByValue): QlException = FfiConverterTypeQlError.lift(error_buf)
     }
 
-    
+
 }
 
 /**
@@ -1690,7 +1720,7 @@ sealed class QlException: kotlin.Exception() {
  */
 public object FfiConverterTypeQlError : FfiConverterRustBuffer<QlException> {
     override fun read(buf: ByteBuffer): QlException {
-        
+
 
         return when(buf.getInt()) {
             1 -> QlException.Failed(
@@ -1825,7 +1855,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Build the two-step pairing request after the phone has connected over BLE.
@@ -1838,7 +1868,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Ask Passport Prime to remove the authenticated pairing at both ends.
@@ -1851,7 +1881,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Acknowledge a Passport-initiated unpair before removing local state.
@@ -1864,7 +1894,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Ask Passport for the public BIP-84 Bitcoin testnet account.
@@ -1877,7 +1907,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Send a complete PSBT for Passport Prime to validate, render and sign.
@@ -1890,7 +1920,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Ask Passport for the public EVM account derived from its per-app seed.
@@ -1903,7 +1933,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Send a fully populated canonical EIP-1559 transaction for Passport review.
@@ -1916,7 +1946,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Send Cake's CupCake-compatible output export UR to Passport for key-image sync.
@@ -1929,7 +1959,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Send Cake's CupCake-compatible unsigned transaction UR to Passport.
@@ -1942,7 +1972,33 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
+
+        /**
+         * Ask Passport to independently derive and confirm a Monero receive address.
+         */
+    @Throws(QlException::class) fun `buildWdkMoneroVerifyAddressRequest`(`identity`: kotlin.ByteArray, `primeXid`: kotlin.ByteArray, `requestId`: kotlin.ByteArray, `walletAddress`: kotlin.String, `accountIndex`: kotlin.UInt, `addressIndex`: kotlin.UInt, `address`: kotlin.String): List<kotlin.ByteArray> {
+            return FfiConverterSequenceByteArray.lift(
+    uniffiRustCallWithError(QlException) { _status ->
+    UniffiLib.INSTANCE.uniffi_quantumlink_mobile_fn_func_build_wdk_monero_verify_address_request(
+        FfiConverterByteArray.lower(`identity`),FfiConverterByteArray.lower(`primeXid`),FfiConverterByteArray.lower(`requestId`),FfiConverterString.lower(`walletAddress`),FfiConverterUInt.lower(`accountIndex`),FfiConverterUInt.lower(`addressIndex`),FfiConverterString.lower(`address`),_status)
+}
+    )
+    }
+
+
+        /**
+         * Acknowledge a Passport-initiated, wallet-scoped removal request.
+         */
+    @Throws(QlException::class) fun `buildWdkMoneroWalletRemovalResponse`(`identity`: kotlin.ByteArray, `primeXid`: kotlin.ByteArray, `requestId`: kotlin.ByteArray, `walletAddress`: kotlin.String, `removed`: kotlin.Boolean): List<kotlin.ByteArray> {
+            return FfiConverterSequenceByteArray.lift(
+    uniffiRustCallWithError(QlException) { _status ->
+    UniffiLib.INSTANCE.uniffi_quantumlink_mobile_fn_func_build_wdk_monero_wallet_removal_response(
+        FfiConverterByteArray.lower(`identity`),FfiConverterByteArray.lower(`primeXid`),FfiConverterByteArray.lower(`requestId`),FfiConverterString.lower(`walletAddress`),FfiConverterBoolean.lower(`removed`),_status)
+}
+    )
+    }
+
 
         /**
          * Ask Passport for Monero watch-only credentials for Cake Wallet.
@@ -1955,7 +2011,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Cancel a pending review request.
@@ -1968,7 +2024,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Generate a fresh post-quantum QuantumLink identity for secure persistence.
@@ -1980,7 +2036,7 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
         /**
          * Return the public XID document for the persisted phone identity.
@@ -1993,6 +2049,6 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 }
     )
     }
-    
+
 
 

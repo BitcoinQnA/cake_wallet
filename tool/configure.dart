@@ -483,7 +483,7 @@ WalletCredentials createMoneroNewWalletCredentials({required String name, requir
   HardwareWalletService getTrezorHardwareWalletService(trezor.TrezorClient client);
   HardwareWalletService getPassportHardwareWalletService();
   Future<void> syncTrezor(Object wallet);
-  Future<void> syncPassportPrime(Object wallet);
+  Future<bool> syncPassportPrime(Object wallet, Money amount);
   Map<String, List<int>> debugCallLength();
   Map<String, dynamic> getWalletCacheDebug();
 }

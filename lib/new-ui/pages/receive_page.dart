@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:cake_wallet/anonpay/anonpay_donation_link_info.dart";
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/utilities.dart";
@@ -5,7 +7,9 @@ import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/auto_generate_subaddress_status.dart";
 import "package:cake_wallet/entities/preferences_key.dart";
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/monero/monero.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
+import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/payjoin_copy_modal.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_address_type.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_address_widget.dart";
@@ -21,9 +25,13 @@ import "package:cake_wallet/new-ui/widgets/receive_page/receive_token_display.da
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/screens/receive/anonpay_receive_page.dart";
+import "package:cake_wallet/src/widgets/alert_with_no_action.dart.dart";
+import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/utils/share_util.dart";
+import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/receive_option_view_model.dart";
+import "package:cake_wallet/view_model/hardware_wallet/passport_prime_view_model.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_item.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart";
 import "package:cake_wallet/zcash/zcash.dart";
@@ -31,6 +39,7 @@ import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/payment_uris.dart";
 import "package:cw_core/receive_page_option.dart";
 import "package:cw_core/utils/print_verbose.dart";
+import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
@@ -65,6 +74,7 @@ class NewReceivePage extends StatefulWidget {
 
 class _NewReceivePageState extends State<NewReceivePage> {
   bool _largeQrMode = false;
+  bool _verifyingPassportAddress = false;
   late WalletAddressListItem? _addressItemWithLabel;
 
   @override
@@ -271,6 +281,24 @@ class _NewReceivePageState extends State<NewReceivePage> {
                   ReceiveAddressWidget(
                     addressListViewModel: widget.addressListViewModel,
                   ),
+                  if (_canVerifyOnPassport && !_largeQrMode)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: NewPrimaryButton(
+                          key: const ValueKey("verify_address_on_passport_prime"),
+                          text: _verifyingPassportAddress
+                              ? "Waiting for Passport Prime"
+                              : "Verify on Passport Prime",
+                          isLoading: _verifyingPassportAddress,
+                          disabled: _verifyingPassportAddress,
+                          color: Theme.of(context).colorScheme.primary,
+                          textColor: Theme.of(context).colorScheme.onPrimary,
+                          onPressed: () => unawaited(_verifyOnPassport()),
+                        ),
+                      ),
+                    ),
                   GestureDetector(
                     onTap: _showLabelModal,
                     child: ReceiveLabelWidget(
@@ -360,6 +388,138 @@ class _NewReceivePageState extends State<NewReceivePage> {
       _reloadAddressWithLabel(widget.addressListViewModel.uri);
     });
   }
+
+  bool get _canVerifyOnPassport =>
+      widget.addressListViewModel.wallet.type == WalletType.monero &&
+      widget.addressListViewModel.wallet.hardwareWalletType == HardwareWalletType.passportPrime;
+
+  Future<void> _verifyOnPassport() async {
+    if (_verifyingPassportAddress || !_canVerifyOnPassport) {
+      return;
+    }
+
+    setState(() => _verifyingPassportAddress = true);
+    final progressDialogContext = Completer<BuildContext>();
+    unawaited(
+      showPopUp<void>(
+        context: context,
+        barrierDismissible: false,
+        useRootNavigator: false,
+        builder: (dialogContext) {
+          if (!progressDialogContext.isCompleted) {
+            progressDialogContext.complete(dialogContext);
+          }
+          return AlertWithNoAction(
+            alertTitle: "Verify on Passport Prime",
+            alertContent:
+                "Check the account, subaddress, and receive address shown on Passport Prime, then confirm it on the device.",
+            alertBarrierDismissible: false,
+          );
+        },
+      ),
+    );
+    final dialogContext = await progressDialogContext.future;
+    if (!dialogContext.mounted) {
+      if (mounted) {
+        setState(() => _verifyingPassportAddress = false);
+      }
+      return;
+    }
+    final progressNavigator = Navigator.of(dialogContext);
+    var progressDialogOpen = true;
+
+    try {
+      final wallet = widget.addressListViewModel.wallet;
+      await getIt.get<PassportPrimeViewModel>().initWallet(wallet);
+
+      final expectedAddress = widget.addressListViewModel.uri.address;
+      final addressItem = _addressItemWithLabel ??
+          widget.addressListViewModel.forceRecomputeItems.firstWhereOrNull(
+            (item) => item is WalletAddressListItem && item.address == expectedAddress,
+          ) as WalletAddressListItem?;
+      if (addressItem == null) {
+        throw StateError("The selected receive address could not be resolved");
+      }
+
+      final accountIndex = monero!.getCurrentAccount(wallet).id;
+      final addressIndex = addressItem.id ?? 0;
+      final derivedAddress = monero!.getTransactionAddress(wallet, accountIndex, addressIndex);
+      if (derivedAddress != expectedAddress) {
+        throw StateError("The selected receive address does not match its Monero index");
+      }
+
+      final walletAddress = monero!.getTransactionAddress(wallet, 0, 0);
+      final result = await monero!.verifyPassportPrimeAddress(
+        wallet,
+        walletAddress: walletAddress,
+        accountIndex: accountIndex,
+        addressIndex: addressIndex,
+        address: expectedAddress,
+      );
+      if (!mounted) {
+        return;
+      }
+
+      _closePassportVerificationProgress(progressNavigator);
+      progressDialogOpen = false;
+
+      final verified = result.accountIndex == accountIndex &&
+          result.addressIndex == addressIndex &&
+          result.address == expectedAddress;
+      await _showPassportVerificationResult(
+        title: verified ? "Address verified" : "Address mismatch",
+        message: verified
+            ? "Passport Prime independently derived the same receive address."
+            : "Passport Prime derived a different address. Do not use the address shown in Cake.",
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      if (progressDialogOpen) {
+        _closePassportVerificationProgress(progressNavigator);
+        progressDialogOpen = false;
+      }
+      final errorMessage = error.toString();
+      final addressMismatch = errorMessage.contains("Passport Prime derived a different address");
+      await _showPassportVerificationResult(
+        title: addressMismatch ? "Address mismatch" : "Could not verify address",
+        message: addressMismatch
+            ? "Passport Prime derived a different address. Do not use the address shown in Cake."
+            : "Passport Prime could not verify this address: $error",
+      );
+    } finally {
+      if (mounted) {
+        if (progressDialogOpen) {
+          _closePassportVerificationProgress(progressNavigator);
+        }
+        setState(() => _verifyingPassportAddress = false);
+      }
+    }
+  }
+
+  void _closePassportVerificationProgress(NavigatorState navigator) {
+    if (navigator.mounted && navigator.canPop()) {
+      navigator.pop();
+    }
+  }
+
+  Future<void> _showPassportVerificationResult({
+    required String title,
+    required String message,
+  }) =>
+      showPopUp<void>(
+        context: context,
+        barrierDismissible: false,
+        useRootNavigator: false,
+        builder: (dialogContext) => AlertWithOneAction(
+          alertTitle: title,
+          alertContent: message,
+          buttonText: S.of(dialogContext).ok,
+          alertBarrierDismissible: false,
+          buttonAction: () => Navigator.of(dialogContext).pop(),
+        ),
+      );
 
   void _reloadAddressWithLabel(PaymentURI newAddress) {
     // FIXME: viewmodel doesn't want to load address name here, so we make it. investigate why later

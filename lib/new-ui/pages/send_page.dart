@@ -42,6 +42,7 @@ import "package:cake_wallet/src/widgets/bottom_sheet/token_selection_bottom_shee
 import "package:cake_wallet/src/widgets/bottom_sheet/wallet_switcher_bottom_sheet.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/list_item_regular_row_widget.dart";
+import "package:cake_wallet/src/widgets/passport_prime_sync_progress.dart";
 import "package:cake_wallet/src/widgets/primary_button.dart";
 import "package:cake_wallet/src/widgets/standard_checkbox.dart";
 import "package:cake_wallet/store/app_store.dart";
@@ -832,6 +833,7 @@ class _NewSendPageState extends State<NewSendPage> {
 
     if (widget.sendViewModel.wallet.type == WalletType.monero) {
       var amount = Money.zero(widget.sendViewModel.wallet.currency);
+      var passportPrimeReady = true;
       for (final item in widget.sendViewModel.outputs) {
         amount += item.cryptoAmountMoney;
       }
@@ -840,7 +842,17 @@ class _NewSendPageState extends State<NewSendPage> {
           await monero!.syncTrezor(widget.sendViewModel.wallet);
         } else if (widget.sendViewModel.wallet.hardwareWalletType ==
             HardwareWalletType.passportPrime) {
-          await monero!.syncPassportPrime(widget.sendViewModel.wallet);
+          if (!context.mounted) {
+            return;
+          }
+          final syncResult = await runWithPassportPrimeSyncProgress(
+            context,
+            () => monero!.syncPassportPrime(widget.sendViewModel.wallet, amount),
+          );
+          if (syncResult == null) {
+            return;
+          }
+          passportPrimeReady = syncResult;
         } else {
           if (mounted) {
             await Navigator.of(context).pushNamed(
@@ -851,7 +863,12 @@ class _NewSendPageState extends State<NewSendPage> {
         }
         await Future.delayed(const Duration(seconds: 1)); // wait for monero to refresh the state
       }
-      if (monero!.needExportOutputs(widget.sendViewModel.wallet, amount)) {
+      if (widget.sendViewModel.wallet.hardwareWalletType == HardwareWalletType.passportPrime) {
+        if (!passportPrimeReady) {
+          await showPassportPrimeSyncIncompleteAlert(context);
+          return;
+        }
+      } else if (monero!.needExportOutputs(widget.sendViewModel.wallet, amount)) {
         return;
       }
     }
@@ -1364,6 +1381,18 @@ class _NewSendPageState extends State<NewSendPage> {
       _setOutput(emptyAddressIndex);
     }
   }
+
+  Future<void> showPassportPrimeSyncIncompleteAlert(BuildContext context) => showPopUp<void>(
+        context: context,
+        builder: (context) => AlertWithOneAction(
+          alertTitle: 'Wallet still syncing',
+          alertContent: 'Passport returned the latest spent-output data, but Cake Wallet still '
+              'cannot cover this amount with spendable outputs. Wait for wallet synchronization '
+              'to finish, then try again.',
+          buttonText: S.of(context).ok,
+          buttonAction: () => Navigator.of(context).pop(),
+        ),
+      );
 
   bool isRegularElectrumAddress(String address) {
     final supportedTypes = [CryptoCurrency.btc, CryptoCurrency.ltc, CryptoCurrency.bch];

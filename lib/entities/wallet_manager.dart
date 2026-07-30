@@ -27,6 +27,15 @@ class WalletManager {
   }
 
   String _resolveGroupKey(WalletInfo walletInfo) {
+    // Hardware wallets do not expose their seed to Cake. Existing watch-only
+    // wallets may therefore have been assigned the same empty-seed hash.
+    // Passport currently supports Monero wallets, whose primary address is a
+    // stable identifier for the seed held by Prime.
+    if (walletInfo.hardwareWalletType == HardwareWalletType.passportPrime &&
+        walletInfo.address.isNotEmpty) {
+      return 'passport-prime:${walletInfo.address}';
+    }
+
     if (walletInfo.hashedWalletIdentifier != null &&
         walletInfo.hashedWalletIdentifier!.isNotEmpty) {
       return walletInfo.hashedWalletIdentifier!;

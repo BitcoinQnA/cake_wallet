@@ -56,8 +56,6 @@ class PassportQuantumLinkModule : Module() {
     private const val CONNECT_TIMEOUT_MS = 15_000L
     private const val SETUP_TIMEOUT_MS = 15_000L
     private const val SERVICE_DISCOVERY_DELAY_MS = 500L
-    private const val BOND_TIMEOUT_MS = 10_000L
-    private const val BOND_POLL_MS = 250L
     private const val PAIR_TIMEOUT_MS = 20_000L
     private const val ACCOUNT_TIMEOUT_MS = 20_000L
     private const val REQUEST_TIMEOUT_MS = 120_000L
@@ -731,8 +729,8 @@ class PassportQuantumLinkModule : Module() {
         return
       }
       notificationsReady = true
-      trace("notifications_enabled", "bond=${connection.device.bondState}")
-      ensureBonded(connection)
+      trace("notifications_enabled")
+      finishConnectionSetup(connection, connectionGeneration)
     }
 
     override fun onCharacteristicWrite(
@@ -791,55 +789,9 @@ class PassportQuantumLinkModule : Module() {
     }, delays[attempt])
   }
 
-  @SuppressLint("MissingPermission")
-  private fun ensureBonded(connection: BluetoothGatt) {
-    val generation = connectionGeneration
-    when (connection.device.bondState) {
-      BluetoothDevice.BOND_BONDED -> finishConnectionSetup(connection, generation)
-      BluetoothDevice.BOND_BONDING -> {
-        trace("bond_wait")
-        pollBond(connection, generation, SystemClock.elapsedRealtime() + BOND_TIMEOUT_MS)
-      }
-      else -> {
-        trace("bond_start")
-        if (!connection.device.createBond()) {
-          failConnect("Could not start secure Bluetooth bonding with Passport Prime")
-          return
-        }
-        pollBond(connection, generation, SystemClock.elapsedRealtime() + BOND_TIMEOUT_MS)
-      }
-    }
-  }
-
-  @SuppressLint("MissingPermission")
-  private fun pollBond(connection: BluetoothGatt, generation: Int, deadline: Long) {
-    mainHandler.postDelayed({
-      if (generation != connectionGeneration || gatt !== connection) return@postDelayed
-      when (connection.device.bondState) {
-        BluetoothDevice.BOND_BONDED -> finishConnectionSetup(connection, generation)
-        BluetoothDevice.BOND_NONE -> {
-          if (SystemClock.elapsedRealtime() >= deadline) {
-            trace("bond_timeout", "state=none")
-            failConnect("Secure Bluetooth bonding with Passport Prime timed out")
-          } else {
-            pollBond(connection, generation, deadline)
-          }
-        }
-        else -> {
-          if (SystemClock.elapsedRealtime() >= deadline) {
-            trace("bond_timeout")
-            failConnect("Secure Bluetooth bonding with Passport Prime timed out")
-          } else {
-            pollBond(connection, generation, deadline)
-          }
-        }
-      }
-    }, BOND_POLL_MS)
-  }
-
   private fun finishConnectionSetup(connection: BluetoothGatt, generation: Int) {
     if (generation != connectionGeneration || gatt !== connection || !notificationsReady) return
-    trace("ready", "bonded=true")
+    trace("ready", "notifications=true")
     setState(if (isPaired()) LinkState.PAIRED else LinkState.CONNECTED)
     connectPromise?.resolve()
     connectPromise = null
@@ -990,7 +942,16 @@ class PassportQuantumLinkModule : Module() {
         }
       }
     } catch (error: Exception) {
-      trace("rx_error", error.message ?: error.javaClass.simpleName)
+      val detail = error.message ?: error.javaClass.simpleName
+      trace("rx_error", detail)
+      val pairingPeer = pendingPrimeXid
+      if (pairingPeer != null && pairPromise != null) {
+        trace("rx_ignored_during_pair", detail)
+        session = QlSession(identity()).also {
+          it.setExpectedPeer(Base64.decode(pairingPeer, Base64.NO_WRAP))
+        }
+        return
+      }
       failAll("invalid_message", "Invalid QuantumLink response")
     }
   }

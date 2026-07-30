@@ -147,6 +147,9 @@ class _DigitInputState extends State<DigitInput> implements TextInputClient {
   void connectionClosed() => _textInputConnection = null;
 
   @override
+  bool onFocusReceived() => false;
+
+  @override
   AutofillScope? get currentAutofillScope => null;
 
   @override
